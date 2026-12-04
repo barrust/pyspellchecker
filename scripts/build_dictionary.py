@@ -1,4 +1,6 @@
-"""Desc:   A script to automate the building of multiple dictionaries based on
+"""Build the word frequency dictionaries shipped with pyspellchecker.
+
+Desc:   A script to automate the building of multiple dictionaries based on
         known areas of concern due to the original source of the data. The
         script can be run from the source directly (-P and -p) once a
         suitable text file is obtained. It can also be run on a previously
@@ -12,7 +14,7 @@ Notes:  The original inputs are from OpenSubtitles (http://opus.nlpl.eu/OpenSubt
         Portuguese Input: http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.pt.gz
         Russian Input:    http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.ru.gz
         Arabic Input:     http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.ar.gz
-        Basque Input:     http://opus.nlpl.eu/download.php?f=tiOpenSubtles/v2018/mono/OpenSubtitles.raw.eu.gz
+        Basque Input:     http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.eu.gz
         Latvian Input:    https://huggingface.co/datasets/RaivisDejus/latvian-text
         Dutch Input:      http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.nl.gz
         Italian Input:    http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.it.gz
@@ -38,8 +40,7 @@ MINIMUM_FREQUENCY = 50
 
 @contextlib.contextmanager
 def load_file(filename, encoding="utf-8"):
-    """Context manager to handle opening a gzip or text file correctly and
-    reading all the data
+    """Open a gzip or text file and yield the file object.
 
     Args:
         filename (str): The filename to open
@@ -66,7 +67,7 @@ def load_include_exclude(filename, encoding="utf-8"):
 
 
 def export_word_frequency(filepath, word_frequency):
-    """Export a word frequency as a json object
+    """Export a word frequency as a json object.
 
     Args:
         filepath (str):
@@ -77,8 +78,7 @@ def export_word_frequency(filepath, word_frequency):
 
 
 def build_word_frequency(filepath, language, output_path):
-    """Parse the passed in text file (likely from Open Subtitles) into
-    a word frequency list and write it out to disk
+    """Parse a text file (likely from Open Subtitles) into a word frequency list and write it to disk.
 
     Args:
         filepath (str):
@@ -150,7 +150,7 @@ def export_misfit_words(misfit_filepath, word_freq_filepath, word_frequency):
 
 
 def clean_english(word_frequency, filepath_exclude, filepath_include, filepath_dictionary):
-    """Clean an English word frequency list
+    """Clean an English word frequency list.
 
     Args:
         word_frequency (Counter):
@@ -281,7 +281,7 @@ def clean_english(word_frequency, filepath_exclude, filepath_include, filepath_d
 
 
 def clean_spanish(word_frequency, filepath_exclude, filepath_include, filepath_dictionary):
-    """Clean a Spanish word frequency list
+    """Clean a Spanish word frequency list.
 
     Args:
         word_frequency (Counter):
@@ -446,7 +446,7 @@ def clean_italian(word_frequency, filepath_exclude, filepath_include, filepath_d
 
 
 def clean_german(word_frequency, filepath_exclude, filepath_include, filepath_dictionary):
-    """Clean a German word frequency list
+    """Clean a German word frequency list.
 
     Args:
         word_frequency (Counter):
@@ -518,7 +518,7 @@ def clean_german(word_frequency, filepath_exclude, filepath_include, filepath_di
 
 
 def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_dictionary):
-    """Clean a French word frequency list
+    """Clean a French word frequency list.
 
     Args:
         word_frequency (Counter):
@@ -590,7 +590,7 @@ def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_di
 
 
 def clean_portuguese(word_frequency, filepath_exclude, filepath_include, filepath_dictionary):
-    """Clean a Portuguese word frequency list
+    """Clean a Portuguese word frequency list.
 
     Args:
         word_frequency (Counter):
@@ -662,7 +662,7 @@ def clean_portuguese(word_frequency, filepath_exclude, filepath_include, filepat
 
 
 def clean_russian(word_frequency, filepath_exclude, filepath_include):
-    """Clean an Russian word frequency list
+    """Clean a Russian word frequency list.
 
     Args:
         word_frequency (Counter):
@@ -737,7 +737,7 @@ def clean_russian(word_frequency, filepath_exclude, filepath_include):
 
 
 def clean_arabic(word_frequency, filepath_exclude, filepath_include):
-    """Clean an Arabic word frequency list
+    """Clean an Arabic word frequency list.
 
     Args:
         word_frequency (Counter):
@@ -790,7 +790,7 @@ def clean_arabic(word_frequency, filepath_exclude, filepath_include):
 
 
 def clean_basque(word_frequency, filepath_exclude, filepath_include):
-    """Clean a Basque word frequency list
+    """Clean a Basque word frequency list.
 
     Args:
         word_frequency (Counter):
@@ -843,7 +843,7 @@ def clean_basque(word_frequency, filepath_exclude, filepath_include):
 
 
 def clean_latvian(word_frequency, filepath_exclude, filepath_include):
-    """Clean a Latvian word frequency list
+    """Clean a Latvian word frequency list.
 
     Args:
         word_frequency (Counter):
@@ -922,7 +922,7 @@ def clean_latvian(word_frequency, filepath_exclude, filepath_include):
 
 
 def clean_dutch(word_frequency, filepath_exclude, filepath_include, filepath_dictionary):
-    """Clean a Dutch word frequency list
+    """Clean a Dutch word frequency list.
 
     Args:
         word_frequency (Counter):
@@ -1053,7 +1053,7 @@ def clean_dutch(word_frequency, filepath_exclude, filepath_include, filepath_dic
 
 
 def clean_persian(word_frequency, filepath_exclude, filepath_include):
-    """Clean a Persian word frequency list
+    """Clean a Persian word frequency list.
 
     Args:
         word_frequency (Counter):
@@ -1106,7 +1106,7 @@ def clean_persian(word_frequency, filepath_exclude, filepath_include):
 
 
 def _parse_args():
-    """Parse arguments for command-line usage"""
+    """Parse arguments for command-line usage."""
     import argparse
 
     parser = argparse.ArgumentParser(

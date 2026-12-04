@@ -1,4 +1,4 @@
-"""SpellChecker Module"""
+"""A pure Python spell checker based on the work by Peter Norvig."""
 
 from spellchecker.info import (  # noqa: F401
     __author__,

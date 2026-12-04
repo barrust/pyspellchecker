@@ -1,4 +1,4 @@
-"""SpellChecker Information"""
+"""Package metadata for pyspellchecker."""
 
 __author__ = "Tyler Barrus"
 __maintainer__ = "Tyler Barrus"
