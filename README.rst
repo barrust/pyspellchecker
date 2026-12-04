@@ -33,11 +33,12 @@ list. Those words that are found more often in the frequency list are
 **more likely** the correct results.
 
 ``pyspellchecker`` supports multiple languages including English, Spanish,
-German, French, Portuguese, Arabic and Basque. For information on how the dictionaries were
+German, French, Portuguese, Italian, Russian, Arabic, Basque, Latvian, Dutch and
+Persian. For information on how the dictionaries were
 created and how they can be updated and improved, please see the
 **Dictionary Creation and Updating** section of the readme!
 
-``pyspellchecker`` supports **Python 3.10** and newer
+``pyspellchecker`` supports **Python 3.10** and newer.
 
 ``pyspellchecker`` allows for the setting of the Levenshtein Distance (up to two) to check.
 For longer words, it is highly recommended to use a distance of 1 and not the
@@ -157,9 +158,9 @@ Dictionary Creation and Updating
 -------------------------------------------------------------------------------
 
 The creation of the dictionaries is, unfortunately, not an exact science. I have provided a script that, given a text file of sentences (in this case from
-`OpenSubtitles <http://opus.nlpl.eu/OpenSubtitles2018.php>`__) it will generate a word frequency list based on the words found within the text. The script then attempts to ***clean up*** the word frequency by, for example, removing words with invalid characters (usually from other languages), removing low count terms (misspellings?) and attempts to enforce rules as available (no more than one accent per word in Spanish). Then it removes words from a list of known words that are to be removed. It then adds words into the dictionary that are known to be missing or were removed for being too low frequency.
+`OpenSubtitles <http://opus.nlpl.eu/OpenSubtitles2018.php>`__) it will generate a word frequency list based on the words found within the text. The script then attempts to **clean up** the word frequency by, for example, removing words with invalid characters (usually from other languages), removing low count terms (misspellings?) and attempts to enforce rules as available (no more than one accent per word in Spanish). Then it removes words from a list of known words that are to be removed. It then adds words into the dictionary that are known to be missing or were removed for being too low frequency.
 
-The script can be found here: ``scripts/build_dictionary.py```. The original word frequency list parsed from OpenSubtitles can be found in the ```scripts/data/``` folder along with each language's *include* and *exclude* text files.
+The script can be found here: ``scripts/build_dictionary.py``. The original word frequency list parsed from OpenSubtitles can be found in the ``scripts/data/`` folder along with each language's *include* and *exclude* text files.
 
 Any help in updating and maintaining the dictionaries would be greatly desired. To do this, a
 `discussion <https://github.com/barrust/pyspellchecker/discussions>`__ could be started on GitHub or pull requests to update the include and exclude files could be added.
@@ -168,7 +169,7 @@ Any help in updating and maintaining the dictionaries would be greatly desired. 
 Additional Methods
 -------------------------------------------------------------------------------
 
-`On-line documentation <http://pyspellchecker.readthedocs.io/en/latest/>`__ is available; below contains the cliff-notes version of some of the available functions:
+`On-line documentation <https://pyspellchecker.readthedocs.io/en/latest/>`__ is available; below contains the cliff-notes version of some of the available functions:
 
 
 ``correction(word)``: Returns the most probable result for the
@@ -183,7 +184,7 @@ list
 ``unknown([words])``: Returns those words that are not in the frequency
 list
 
-``word_probability(word)``: The frequency of the given word out of all
+``word_usage_frequency(word)``: The frequency of the given word out of all
 words in the frequency list
 
 The following are less likely to be needed by the user but are available:
@@ -192,7 +193,7 @@ The following are less likely to be needed by the user but are available:
 ``edit_distance_1(word)``: Returns a set of all strings at a Levenshtein
 Distance of one based on the alphabet of the selected language
 
-``edit_distance_2(word)``: Returns a set of all strings at a Levenshtein
+``edit_distance_2(word)``: Returns a list of all strings at a Levenshtein
 Distance of two based on the alphabet of the selected language
 
 

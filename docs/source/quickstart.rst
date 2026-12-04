@@ -43,7 +43,7 @@ There are several methods to determine if a word is in the word frequency list:
     from spellchecker import SpellChecker
 
     spell = SpellChecker()
-    spell['morning']  # True
+    spell['morning']  # the number of times 'morning' appears; 0 if not found
     'morning' in spell  # True
 
     # find those words from a list of words that are found in the dictionary
@@ -92,7 +92,7 @@ can also be pulled:
 
     misspelled = spell.unknown(['morning', 'hapenning'])  # {'hapenning'}
     for word in misspelled:
-        spell.correction(word)  # {'penning', 'happening', 'henning'}
+        spell.candidates(word)  # {'penning', 'happening', 'japanning', 'apennine'}
 
 
 Changing Language
@@ -116,6 +116,7 @@ If you would like to check multiple default languages, it is possible to pass a
 list of language identifiers to the constructor to load each:
 
 .. code:: python
+
     from spellchecker import SpellChecker
 
     spell = SpellChecker(language=['es', 'en'])
@@ -296,8 +297,8 @@ to match the location that ``pyspellchecker`` checks for the supported dictionar
 .. code:: bash
 
     pyinstaller --add-binary="spellchecker/resources/en.json.gz:spellchecker/resources" my_prog.py
-    
-On windows one should use a semi-colon instead of the colon:
+
+On Windows one should use a semi-colon instead of the colon:
 
 .. code:: bash
 
