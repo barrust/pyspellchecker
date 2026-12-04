@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 #
 # pyspellchecker documentation build configuration file, created by
 # sphinx-quickstart on Sun Feb 25 20:29:12 2018.
@@ -56,7 +55,7 @@ master_doc = "index"
 
 # General information about the project.
 project = "pyspellchecker"
-copyright = "2018, {}".format(__author__)
+copyright = f"2018, {__author__}"
 author = __author__
 
 # The version info for the project you're documenting, acts as replacement for
