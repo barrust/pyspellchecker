@@ -1106,7 +1106,7 @@ def clean_persian(word_frequency, filepath_exclude, filepath_include):
 
 
 def _parse_args():
-    """parse arguments for command-line usage"""
+    """Parse arguments for command-line usage"""
     import argparse
 
     parser = argparse.ArgumentParser(

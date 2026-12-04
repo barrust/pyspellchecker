@@ -19,7 +19,8 @@ def fail_after(version: str) -> typing.Callable:
     feature is not removed before the specified version
 
     Args:
-        version (str): The version to check against"""
+        version (str): The version to check against
+    """
 
     def decorator_wrapper(func):
         @functools.wraps(func)

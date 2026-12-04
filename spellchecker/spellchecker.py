@@ -1,5 +1,6 @@
 """SpellChecker Module; simple, intuitive spell checker based on the post by
-Peter Norvig. See: https://norvig.com/spell-correct.html"""
+Peter Norvig. See: https://norvig.com/spell-correct.html
+"""
 
 import gzip
 import json
@@ -27,11 +28,14 @@ class SpellChecker:
         distance (int): The edit distance to use. Defaults to 2.
         case_sensitive (bool): Flag to use a case sensitive dictionary or not, only available when not using a \
             language dictionary.
+
     Note:
         Using a case sensitive dictionary can be slow to correct words.
+
     Raises:
         ValueError: If the provided language dictionary does not exist, if case_sensitive is True with a language \
-            dictionary, or if both language and local_dictionary are specified."""
+            dictionary, or if both language and local_dictionary are specified.
+    """
 
     __slots__ = ["_distance", "_word_frequency", "_tokenizer", "_case_sensitive"]
 
@@ -77,17 +81,17 @@ class SpellChecker:
                 self._word_frequency.load_json(lang_dict)
 
     def __contains__(self, key: KeyT) -> bool:
-        """setup easier known checks"""
+        """Setup easier known checks"""
         key = ensure_unicode(key)
         return key in self._word_frequency
 
     def __getitem__(self, key: KeyT) -> int:
-        """setup easier frequency checks"""
+        """Setup easier frequency checks"""
         key = ensure_unicode(key)
         return self._word_frequency[key]
 
     def __iter__(self) -> typing.Generator[str, None, None]:
-        """setup iter support"""
+        """Setup iter support"""
         yield from self._word_frequency.dictionary
 
     @classmethod
@@ -100,7 +104,8 @@ class SpellChecker:
         """WordFrequency: An encapsulation of the word frequency `dictionary`
 
         Note:
-            Not settable"""
+            Not settable
+        """
         return self._word_frequency
 
     @property
@@ -108,12 +113,13 @@ class SpellChecker:
         """int: The maximum edit distance to calculate
 
         Note:
-            Valid values are 1 or 2; if an invalid value is passed, defaults to 2"""
+            Valid values are 1 or 2; if an invalid value is passed, defaults to 2
+        """
         return self._distance
 
     @distance.setter
     def distance(self, val: int) -> None:
-        """set the distance parameter"""
+        """Set the distance parameter"""
         tmp = self._distance
         try:
             if 0 < int(val) <= 2:
@@ -129,7 +135,8 @@ class SpellChecker:
         Args:
             text (str): The text to split into individual words
         Returns:
-            list(str): A listing of all words in the provided text"""
+            list(str): A listing of all words in the provided text
+        """
         text = ensure_unicode(text)
         return self._tokenizer(text)
 
@@ -139,7 +146,8 @@ class SpellChecker:
         Args:
            filepath (str): The filepath to the exported dictionary
            encoding (str): The encoding of the resulting output
-           gzipped (bool): Whether to gzip the dictionary or not"""
+           gzipped (bool): Whether to gzip the dictionary or not
+        """
         data = json.dumps(self.word_frequency.dictionary, sort_keys=True)
         write_file(filepath, encoding, gzipped, data)
 
@@ -152,7 +160,8 @@ class SpellChecker:
             total_words (int): The total number of words to use in the calculation; \
                 use the default for using the whole word frequency
         Returns:
-            float: The probability that the word is the correct word"""
+            float: The probability that the word is the correct word
+        """
         if not total_words:
             total_words = self._word_frequency.total_words
         return self._word_frequency[word] / total_words
@@ -163,7 +172,8 @@ class SpellChecker:
         Args:
             word (str): The word to correct
         Returns:
-            str: The most likely candidate or None if no correction is present"""
+            str: The most likely candidate or None if no correction is present
+        """
         word = ensure_unicode(word)
         candidates = self.candidates(word)
         if not candidates:
@@ -182,7 +192,8 @@ class SpellChecker:
         Args:
             word (str): The word for which to calculate candidate spellings
         Returns:
-            set: The set of words that are possible candidates or None if there are no candidates"""
+            set: The set of words that are possible candidates or None if there are no candidates
+        """
         word = ensure_unicode(word)
         if self.known([word]):  # short-cut if word is correct already
             return {word}
@@ -208,7 +219,8 @@ class SpellChecker:
         Args:
             words (list): List of words to determine which are in the corpus
         Returns:
-            set: The set of those words from the input that are in the corpus"""
+            set: The set of those words from the input that are in the corpus
+        """
         tmp_words = [ensure_unicode(w) for w in words]
         tmp = [w if self._case_sensitive else w.lower() for w in tmp_words]
         return {w for w in tmp if w in self._word_frequency.dictionary and self._check_if_should_check(w)}
@@ -219,7 +231,8 @@ class SpellChecker:
         Args:
             words (list): List of words to determine which are not in the corpus
         Returns:
-            set: The set of those words from the input that are not in the corpus"""
+            set: The set of those words from the input that are not in the corpus
+        """
         tmp_words = [ensure_unicode(w) for w in words]
         tmp = [w if self._case_sensitive else w.lower() for w in tmp_words if self._check_if_should_check(w)]
         return {w for w in tmp if w not in self._word_frequency.dictionary}
@@ -231,7 +244,8 @@ class SpellChecker:
         Args:
             word (str): The word for which to calculate the edit distance
         Returns:
-            set: The set of strings that are edit distance one from the provided word"""
+            set: The set of strings that are edit distance one from the provided word
+        """
         tmp_word = ensure_unicode(word).lower() if not self._case_sensitive else ensure_unicode(word)
         if self._check_if_should_check(tmp_word) is False:
             return {tmp_word}
@@ -250,7 +264,8 @@ class SpellChecker:
         Args:
             word (str): The word for which to calculate the edit distance
         Returns:
-            set: The set of strings that are edit distance two from the provided word"""
+            set: The set of strings that are edit distance two from the provided word
+        """
         word = ensure_unicode(word).lower() if not self._case_sensitive else ensure_unicode(word)
         return [e2 for e1 in self.edit_distance_1(word) for e2 in self.edit_distance_1(e1)]
 
@@ -261,7 +276,8 @@ class SpellChecker:
         Args:
             words (list): The words for which to calculate the edit distance
         Returns:
-            set: The set of strings that are edit distance two from the provided words"""
+            set: The set of strings that are edit distance two from the provided words
+        """
         tmp_words = [ensure_unicode(w) for w in words]
         tmp = [w if self._case_sensitive else w.lower() for w in tmp_words if self._check_if_should_check(w)]
         return [e2 for e1 in tmp for e2 in self.known(self.edit_distance_1(e1))]
@@ -272,7 +288,8 @@ class SpellChecker:
         Args:
             input_str (str): The string from which to remove diacritics
         Returns:
-            str: The string with diacritics removed"""
+            str: The string with diacritics removed
+        """
         nfkd_form = unicodedata.normalize("NFKD", ensure_unicode(input_str))
         return "".join([c for c in nfkd_form if not unicodedata.combining(c)])
 
@@ -295,7 +312,8 @@ class SpellChecker:
 
 class WordFrequency:
     """Store the `dictionary` as a word frequency list while allowing for
-    different methods to load the data and update over time"""
+    different methods to load the data and update over time
+    """
 
     __slots__ = [
         "_dictionary",
@@ -324,19 +342,19 @@ class WordFrequency:
             self._tokenizer = tokenizer  # type:  ignore
 
     def __contains__(self, key: KeyT) -> bool:
-        """turn on contains"""
+        """Turn on contains"""
         key = ensure_unicode(key)
         key = key if self._case_sensitive else key.lower()
         return key in self._dictionary
 
     def __getitem__(self, key: KeyT) -> int:
-        """turn on getitem"""
+        """Turn on getitem"""
         key = ensure_unicode(key)
         key = key if self._case_sensitive else key.lower()
         return self._dictionary[key]
 
     def __iter__(self) -> typing.Generator[str, None, None]:
-        """turn on iter support"""
+        """Turn on iter support"""
         yield from self._dictionary
 
     def pop(self, key: KeyT, default: int | None = None) -> int | None:
@@ -347,7 +365,8 @@ class WordFrequency:
             key (str): The key to remove
             default (obj): The value to return if key is not present
         Returns:
-            int | None: Returns the number of instances of key, or None if not in the dictionary"""
+            int | None: Returns the number of instances of key, or None if not in the dictionary
+        """
         key = ensure_unicode(key)
         return self._dictionary.pop(key if self._case_sensitive else key.lower(), default)
 
@@ -357,7 +376,8 @@ class WordFrequency:
         of times each has been seen
 
         Note:
-            Not settable"""
+            Not settable
+        """
         return self._dictionary
 
     @property
@@ -365,7 +385,8 @@ class WordFrequency:
         """int: The sum of all word occurrences in the word frequency dictionary
 
         Note:
-            Not settable"""
+            Not settable
+        """
         return self._total_words
 
     @property
@@ -373,7 +394,8 @@ class WordFrequency:
         """int: The total number of unique words in the word frequency list
 
         Note:
-            Not settable"""
+            Not settable
+        """
         return self._unique_words
 
     @property
@@ -381,7 +403,8 @@ class WordFrequency:
         """set: The listing of all letters found within the corpus
 
         Note:
-            Not settable"""
+            Not settable
+        """
         return self._letters
 
     @property
@@ -389,7 +412,8 @@ class WordFrequency:
         """int: The longest word length in the dictionary
 
         Note:
-            Not settable"""
+            Not settable
+        """
         return self._longest_word_length
 
     def tokenize(self, text: KeyT) -> typing.Iterator[str]:
@@ -400,7 +424,8 @@ class WordFrequency:
         Yields:
             str: The next `word` in the tokenized string
         Note:
-            This is the same as the `spellchecker.split_words()` unless a tokenizer function was provided."""
+            This is the same as the `spellchecker.split_words()` unless a tokenizer function was provided.
+        """
         tmp_text = ensure_unicode(text)
         for word in self._tokenizer(tmp_text):
             yield word if self._case_sensitive else word.lower()
@@ -411,7 +436,8 @@ class WordFrequency:
         Yields:
             str: The next key in the dictionary
         Note:
-            This is the same as `spellchecker.words()`"""
+            This is the same as `spellchecker.words()`
+        """
         yield from self._dictionary.keys()
 
     def words(self) -> typing.Iterator[str]:
@@ -420,7 +446,8 @@ class WordFrequency:
         Yields:
             str: The next word in the dictionary
         Note:
-            This is the same as `spellchecker.keys()`"""
+            This is the same as `spellchecker.keys()`
+        """
         yield from self._dictionary.keys()
 
     def items(self) -> typing.Generator[tuple[str, int], None, None]:
@@ -430,7 +457,8 @@ class WordFrequency:
             str: The next word in the dictionary
             int: The number of instances in the dictionary
         Note:
-            This is the same as `dict.items()`"""
+            This is the same as `dict.items()`
+        """
         yield from self._dictionary.items()
 
     def load_dictionary(self, filename: PathOrStr, encoding: str = "utf-8") -> None:
@@ -438,7 +466,8 @@ class WordFrequency:
 
         Args:
             filename (str): The filepath to the json (optionally gzipped) file to be loaded
-            encoding (str): The encoding of the dictionary"""
+            encoding (str): The encoding of the dictionary
+        """
         with load_file(filename, encoding) as data:
             data = data if self._case_sensitive else data.lower()
             self._dictionary.update(json.loads(data))
@@ -448,7 +477,8 @@ class WordFrequency:
         """Load in a pre-built word frequency list
 
         Args:
-            data (dict): The dictionary to be loaded"""
+            data (dict): The dictionary to be loaded
+        """
         if not self._case_sensitive:
             lowered = {key.lower(): val for key, val in data.items()}
             if len(lowered) != len(data):  # sum the counts of words that differ only in case
@@ -499,7 +529,8 @@ class WordFrequency:
         """Load a list of words from which to generate a word frequency list
 
         Args:
-            words (list): The list of words to be loaded"""
+            words (list): The list of words to be loaded
+        """
         words = [ensure_unicode(w) for w in words]
         self._dictionary.update([word if self._case_sensitive else word.lower() for word in words])
         self._update_dictionary()
@@ -509,7 +540,8 @@ class WordFrequency:
 
         Args:
             word (str): The word to add
-            val (int): The number of times to insert the word"""
+            val (int): The number of times to insert the word
+        """
         word = ensure_unicode(word)
         self.load_json({word if self._case_sensitive else word.lower(): val})
 
@@ -517,7 +549,8 @@ class WordFrequency:
         """Remove a list of words from the word frequency list
 
         Args:
-            words (list): The list of words to remove"""
+            words (list): The list of words to remove
+        """
         words = [ensure_unicode(w) for w in words]
         for word in words:
             self.pop(word)
@@ -527,7 +560,8 @@ class WordFrequency:
         """Remove a word from the word frequency list
 
         Args:
-            word (str): The word to remove"""
+            word (str): The word to remove
+        """
         self.pop(word)
         self._update_dictionary()
 
@@ -535,7 +569,8 @@ class WordFrequency:
         """Remove all words at, or below, the provided threshold
 
         Args:
-            threshold (int): The threshold at which a word is to be removed"""
+            threshold (int): The threshold at which a word is to be removed
+        """
         to_remove = [k for k, v in self._dictionary.items() if v <= threshold]
         self.remove_words(to_remove)
 
