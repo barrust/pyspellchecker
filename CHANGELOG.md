@@ -1,5 +1,11 @@
 # pyspellchecker
 
+## Unreleased
+
+* Add Python 3.15 support
+* Lint with `ruff check` in CI, including Google-style docstring rules
+* Documentation fixes: complete language list, `word_usage_frequency` in the README, corrected quickstart examples
+
 ## Version 0.9.1 
 
 * Fix: Store distance as an int in the distance setter; see [PR 208](https://github.com/barrust/pyspellchecker/pull/208); thanks [@raashish1601](https://github.com/raashish1601)
