@@ -37,7 +37,7 @@ German, French, Portuguese, Arabic and Basque. For information on how the dictio
 created and how they can be updated and improved, please see the
 **Dictionary Creation and Updating** section of the readme!
 
-``pyspellchecker`` supports **Python 3**
+``pyspellchecker`` supports **Python 3.10** and newer
 
 ``pyspellchecker`` allows for the setting of the Levenshtein Distance (up to two) to check.
 For longer words, it is highly recommended to use a distance of 1 and not the
