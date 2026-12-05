@@ -494,8 +494,7 @@ class WordFrequency:
         """
         with load_file(filename, encoding) as data:
             data = data if self._case_sensitive else data.lower()
-            self._dictionary.update(json.loads(data))
-            self._update_dictionary()
+            self._add_to_dictionary(json.loads(data))
 
     def load_json(self, data: dict[str, int]) -> None:
         """Load in a pre-built word frequency list.
@@ -510,8 +509,7 @@ class WordFrequency:
                 for key, val in data.items():
                     lowered[key.lower()] += val
             data = lowered
-        self._dictionary.update(data)
-        self._update_dictionary()
+        self._add_to_dictionary(data)
 
     def load_text_file(
         self,
@@ -544,10 +542,9 @@ class WordFrequency:
         if tokenizer:
             words = [x if self._case_sensitive else x.lower() for x in tokenizer(text)]
         else:
-            words = self.tokenize(text)  # type: ignore[assignment]
+            words = list(self.tokenize(text))
 
-        self._dictionary.update(words)
-        self._update_dictionary()
+        self._add_to_dictionary(Counter(words))
 
     def load_words(self, words: typing.Iterable[KeyT]) -> None:
         """Load a list of words from which to generate a word frequency list.
@@ -556,8 +553,7 @@ class WordFrequency:
             words (list): The list of words to be loaded
         """
         words = [ensure_unicode(w) for w in words]
-        self._dictionary.update([word if self._case_sensitive else word.lower() for word in words])
-        self._update_dictionary()
+        self._add_to_dictionary(Counter([word if self._case_sensitive else word.lower() for word in words]))
 
     def add(self, word: KeyT, val: int = 1) -> None:
         """Add a word to the word frequency list.
@@ -597,6 +593,28 @@ class WordFrequency:
         """
         to_remove = [k for k, v in self._dictionary.items() if v <= threshold]
         self.remove_words(to_remove)
+
+    def _add_to_dictionary(self, data: typing.Mapping[str, int]) -> None:
+        """Add word counts to the dictionary and update the statistics from the new words only.
+
+        Rescanning the whole dictionary after every load is slow when several large dictionaries are loaded. If
+        the dictionary was changed directly since the last update (its size no longer matches `unique_words`),
+        everything is recalculated instead.
+
+        Args:
+            data (dict): The words and counts to add; keys must already be normalized for case
+        """
+        in_sync = len(self._dictionary) == self._unique_words
+        self._dictionary.update(data)
+        if not in_sync or not self._dictionary:
+            self._update_dictionary()
+            return
+        words = data.keys()
+        if words:
+            self._longest_word_length = max(self._longest_word_length, max(map(len, words)))
+            self._letters = self._letters | set("".join(words))
+        self._total_words = sum(self._dictionary.values())
+        self._unique_words = len(self._dictionary)
 
     def _update_dictionary(self) -> None:
         """Recalculate the totals, longest word length and letters."""

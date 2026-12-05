@@ -6,6 +6,7 @@
 * Lint with `ruff check` in CI, including Google-style docstring rules
 * Documentation fixes: complete language list, `word_usage_frequency` in the README, corrected quickstart examples
 * Performance: distance-2 corrections are about twice as fast
+* Performance: loading several language dictionaries is about twice as fast
 
 ## Version 0.9.1 
 
