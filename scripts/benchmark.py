@@ -19,6 +19,8 @@ TEXT = (
 EDIT_DISTANCE_1 = ["speling", "korrect", "teh", "documnt", "includng", "lazzy", "jumpd", "evrything", "recieve"]
 EDIT_DISTANCE_2 = ["korrectud", "bycycle", "inconvient", "arrainged", "peotryy", "sumarise", "occurrance"]
 NO_MATCH = ["qzxwvkjq", "xxyyzzqqww", "pneumonoultramicroscopicz"]
+# need exactly three edits: no candidates at distance 2
+EDIT_DISTANCE_3 = ["enviromnetall", "woderfiing", "agrnaddaughtger", "xommuanty", "rpeebqtedly"]
 
 
 def _best_of(func, repeats):
@@ -49,6 +51,7 @@ def _scenarios(spell_checker_cls):
     """Return the benchmark scenarios as (name, function, repeat divisor) tuples."""
     spell = spell_checker_cls()
     spell_d1 = spell_checker_cls(distance=1)
+    spell_d3 = spell_checker_cls(distance=3)
     words = list(spell.split_words(TEXT))
 
     def load_all():
@@ -66,6 +69,11 @@ def _scenarios(spell_checker_cls):
         ("candidates_no_match", lambda: [spell.candidates(w) for w in NO_MATCH], 1),
         ("edit_distance_2", lambda: len(spell.edit_distance_2("speling")), 1),
         ("correction_distance_1", lambda: [spell_d1.correction(w) for w in EDIT_DISTANCE_1 + EDIT_DISTANCE_2], 1),
+        # distance 3: the first correction includes loading the dictionary and preparing the sorted word list
+        ("first_correction_d3", lambda: spell_checker_cls(distance=3).correction(EDIT_DISTANCE_3[0]), 1),
+        ("correction_d3_ed1", lambda: [spell_d3.correction(w) for w in EDIT_DISTANCE_1], 1),
+        ("correction_d3_ed3", lambda: [spell_d3.correction(w) for w in EDIT_DISTANCE_3], 1),
+        ("candidates_d3_no_match", lambda: [spell_d3.candidates(w) for w in NO_MATCH], 1),
     ]
 
 
