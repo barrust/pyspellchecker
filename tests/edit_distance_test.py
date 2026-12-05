@@ -106,3 +106,35 @@ class TestEditDistance(unittest.TestCase):
         self.assertEqual(spell.candidates("kalidoscpoe"), {"kaleidoscopes"})
         spell.word_frequency.dictionary["kaleidoscopic"] = 1  # direct change
         self.assertEqual(spell.candidates("kalidoscpoic"), {"kaleidoscopic"})
+
+    def test_letters_per_edit_limits_distance(self):
+        """distances above 2 are limited to one edit per letters_per_edit letters, never below 2"""
+        spell = SpellChecker(language=None, distance=4)
+        self.assertEqual(spell.letters_per_edit, 3)
+        self.assertEqual(spell.max_distance("cat"), 2)
+        self.assertEqual(spell.max_distance("environment"), 3)
+        self.assertEqual(spell.max_distance("enviromnetall"), 4)
+        self.assertEqual(spell.max_distance("internationalization"), 4)  # capped by distance
+        spell.letters_per_edit = None
+        self.assertEqual(spell.max_distance("cat"), 4)
+        spell.distance = 2
+        spell.letters_per_edit = 10
+        self.assertEqual(spell.max_distance("internationalization"), 2)  # only applies above 2
+
+    def test_letters_per_edit_validation(self):
+        """letters_per_edit must be a positive integer or None"""
+        for bad in (0, -3, 2.5, "3", True):
+            with self.assertRaises(ValueError):
+                SpellChecker(language=None, letters_per_edit=bad)
+        spell = SpellChecker(language=None, letters_per_edit=None)
+        self.assertIsNone(spell.letters_per_edit)
+
+    def test_letters_per_edit_protects_short_words(self):
+        """short unknown words are not matched to unrelated words at high distances"""
+        capped = SpellChecker(distance=4)
+        capped._word_frequency = self.spell.word_frequency
+        uncapped = SpellChecker(distance=4, letters_per_edit=None)
+        uncapped._word_frequency = self.spell.word_frequency
+        self.assertIsNone(capped.candidates("qzxwvk"))
+        self.assertIsNotNone(uncapped.candidates("qzxwvk"))
+        self.assertEqual(capped.correction("enviromnetall"), "environmental")

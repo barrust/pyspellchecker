@@ -32,6 +32,9 @@ class SpellChecker:
             apostrophes within words.
         case_sensitive (bool): Flag to use a case sensitive dictionary or not, only available when not using a \
             language dictionary.
+        letters_per_edit (int): Limit distances above 2 to one edit per this many letters of the word being \
+            corrected (never below 2), so short words are not matched to unrelated words. Defaults to 3; None \
+            disables the limit.
 
     Note:
         Using a case sensitive dictionary can be slow to correct words.
@@ -41,7 +44,7 @@ class SpellChecker:
             dictionary, or if both language and local_dictionary are specified.
     """
 
-    __slots__ = ["_distance", "_word_frequency", "_tokenizer", "_case_sensitive"]
+    __slots__ = ["_distance", "_word_frequency", "_tokenizer", "_case_sensitive", "_letters_per_edit"]
 
     def __init__(
         self,
@@ -50,9 +53,12 @@ class SpellChecker:
         distance: int = 2,
         tokenizer: typing.Callable[[str], typing.Iterable[str]] | None = None,
         case_sensitive: bool = False,
+        letters_per_edit: int | None = 3,
     ) -> None:
         self._distance = 2  # default
         self.distance = distance  # use the setter value check
+        self._letters_per_edit: int | None = None
+        self.letters_per_edit = letters_per_edit
 
         if tokenizer:
             self._tokenizer = tokenizer
@@ -136,6 +142,39 @@ class SpellChecker:
         except (ValueError, TypeError):
             pass
         self._distance = tmp
+
+    @property
+    def letters_per_edit(self) -> int | None:
+        """int: Allow one edit per this many letters of a word for distances above 2; None for no limit.
+
+        Note:
+            The limit never goes below an edit distance of 2
+        """
+        return self._letters_per_edit
+
+    @letters_per_edit.setter
+    def letters_per_edit(self, val: int | None) -> None:
+        """Set the letters per edit limit.
+
+        Raises:
+            ValueError: If the value is not a positive integer or None
+        """
+        if val is not None and (isinstance(val, bool) or not isinstance(val, int) or val < 1):
+            raise ValueError(f"letters_per_edit must be a positive integer or None, not {val!r}")
+        self._letters_per_edit = val
+
+    def max_distance(self, word: KeyT) -> int:
+        """Return the largest edit distance searched for `word`.
+
+        Args:
+            word (str): The word to correct
+
+        Returns:
+            int: `distance`, limited by `letters_per_edit` when `distance` is above 2
+        """
+        if self._distance <= 2 or self._letters_per_edit is None:
+            return self._distance
+        return min(self._distance, max(2, len(ensure_unicode(word)) // self._letters_per_edit))
 
     def split_words(self, text: KeyT) -> typing.Iterable[str]:
         """Split text into individual `words` using the tokenizer.
@@ -237,7 +276,7 @@ class SpellChecker:
             set: The known words at the smallest distance found, or None if there are none
         """
         word = word if self._case_sensitive else word.lower()
-        for max_distance in range(2, self._distance + 1):
+        for max_distance in range(2, self.max_distance(word) + 1):
             found = self._word_frequency._search(word, max_distance)
             tmp = {w for w in found if self._check_if_should_check(w)}
             if tmp:
