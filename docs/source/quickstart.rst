@@ -81,6 +81,45 @@ then the Levenshtein distance can be set to 1. The default, is 2.
     spell.distance = 2
 
 
+Larger Edit Distances
+-------------------------------------------------------------------------------
+
+Badly misspelled words may be more than two edits away from the correct word. The
+distance can be set higher to find them:
+
+.. code:: python
+
+    from spellchecker import SpellChecker
+
+    spell = SpellChecker(distance=3)
+    spell.correction('enviromnetall')  # 'environmental'; 3 edits away
+
+Candidates are still taken from the smallest distance that has any, so words that are
+one or two edits from a correction get the same results as with the default distance.
+
+Distances above 2 search a tree of the dictionary that is built the first time it is
+needed (about 0.2 seconds and 70 MB of memory for English). Words with no close match
+take longer to check at higher distances, roughly doubling with each extra edit.
+
+Two settings keep larger distances useful:
+
+* ``letters_per_edit`` (default ``3``) allows at most one edit per that many letters of
+  the word being corrected, but never fewer than 2, so short words are not "corrected"
+  to unrelated words. Set it to ``None`` to always search up to ``distance``.
+* ``max_word_length`` sets the longest word that is spell checked; longer words are
+  treated as correct. It defaults to the longest dictionary word plus ``distance``
+  (at least plus 3).
+
+.. code:: python
+
+    spell = SpellChecker(distance=4)
+    spell.max_distance('cat')            # 2
+    spell.max_distance('enviromnetall')  # 4
+
+    spell.letters_per_edit = None
+    spell.max_distance('cat')            # 4
+
+
 Or if the word identified as the likeliest is not correct, a list of candidates
 can also be pulled:
 
