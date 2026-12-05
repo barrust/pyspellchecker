@@ -1,0 +1,108 @@
+"""Tests for edit distances above 2 (trie search)"""
+
+import random
+import unittest
+
+from spellchecker import SpellChecker
+from spellchecker._trie import build_trie, search
+
+
+def damerau_levenshtein(a, b):
+    """Reference unrestricted Damerau-Levenshtein distance (Lowrance-Wagner, full matrix)"""
+    inf = len(a) + len(b)
+    last = {}
+    d = [[inf] * (len(b) + 2) for _ in range(len(a) + 2)]
+    for i in range(len(a) + 1):
+        d[i + 1][1] = i
+    for j in range(len(b) + 1):
+        d[1][j + 1] = j
+    for i in range(1, len(a) + 1):
+        last_col = 0
+        for j in range(1, len(b) + 1):
+            k, col = last.get(b[j - 1], 0), last_col
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            if not cost:
+                last_col = j
+            d[i + 1][j + 1] = min(
+                d[i][j] + cost, d[i + 1][j] + 1, d[i][j + 1] + 1, d[k][col] + (i - k - 1) + 1 + (j - col - 1)
+            )
+        last[a[i - 1]] = i
+    return d[len(a) + 1][len(b) + 1]
+
+
+def make_typo(word, edits, rng):
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    for _ in range(edits):
+        i = rng.randrange(len(word))
+        op = rng.choice("dist")
+        if op == "d" and len(word) > 1:
+            word = word[:i] + word[i + 1 :]
+        elif op == "i":
+            word = word[:i] + rng.choice(letters) + word[i:]
+        elif op == "s":
+            word = word[:i] + rng.choice(letters) + word[i + 1 :]
+        elif op == "t" and i < len(word) - 1:
+            word = word[:i] + word[i + 1] + word[i] + word[i + 2 :]
+    return word
+
+
+class TestEditDistance(unittest.TestCase):
+    """Edit distances above 2"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spell = SpellChecker()
+        rng = random.Random(1234)
+        common = [w for w, _ in cls.spell.word_frequency.dictionary.most_common(3000) if len(w) > 3]
+        cls.typos = [make_typo(rng.choice(common), rng.choice([1, 2, 3]), rng) for _ in range(120)]
+
+    def test_distance_setter_accepts_larger_values(self):
+        """distance accepts any positive integer"""
+        spell = SpellChecker(distance=4)
+        self.assertEqual(spell.distance, 4)
+        spell.distance = 0
+        self.assertEqual(spell.distance, 4)
+        spell.distance = -1
+        self.assertEqual(spell.distance, 4)
+
+    def test_trie_matches_generated_edits(self):
+        """trie search finds the same known words as generating edits, at distance 1 and 2"""
+        wf = self.spell.word_frequency
+        for word in self.typos[:40]:
+            self.assertEqual(set(wf._search(word, 1)), self.spell.known(self.spell.edit_distance_1(word)), word)
+            self.assertEqual(set(wf._search(word, 2)), self.spell.known(self.spell.edit_distance_2(word)), word)
+
+    def test_trie_matches_reference_distance(self):
+        """trie search at distance 3 equals a brute-force scan with the reference distance"""
+        words = ["apple", "apply", "maple", "ample", "people", "papal", "happen", "ape", "pale", "lapel", "plea"]
+        trie = build_trie(words)
+        for query in ["aplpe", "pepol", "elppa", "hpaenp", "x", "", "applesauce"]:
+            expected = {w: damerau_levenshtein(query, w) for w in words if damerau_levenshtein(query, w) <= 3}
+            self.assertEqual(search(trie, query, 3), expected, query)
+
+    def test_candidates_unchanged_for_short_typos(self):
+        """raising the distance does not change candidates found within 2 edits"""
+        spell3 = SpellChecker(distance=3)
+        spell3._word_frequency = self.spell.word_frequency  # share the loaded dictionary
+        for word in self.typos:
+            current = self.spell.candidates(word)
+            if current is not None:
+                self.assertEqual(spell3.candidates(word), current, word)
+
+    def test_candidates_at_distance_three(self):
+        """distance 3 finds corrections that distance 2 cannot"""
+        spell3 = SpellChecker(distance=3)
+        self.assertIsNone(self.spell.candidates("enviromnetall"))
+        self.assertIn("environmental", spell3.candidates("enviromnetall"))
+        self.assertEqual(spell3.correction("enviromnetall"), "environmental")
+
+    def test_trie_rebuilt_after_changes(self):
+        """the trie reflects words added or removed after it was built"""
+        spell = SpellChecker(language=None, distance=3)
+        spell.word_frequency.load_words(["kaleidoscope"])
+        self.assertEqual(spell.candidates("kalidoscpoe"), {"kaleidoscope"})
+        spell.word_frequency.add("kaleidoscopes")
+        spell.word_frequency.remove("kaleidoscope")
+        self.assertEqual(spell.candidates("kalidoscpoe"), {"kaleidoscopes"})
+        spell.word_frequency.dictionary["kaleidoscopic"] = 1  # direct change
+        self.assertEqual(spell.candidates("kalidoscpoic"), {"kaleidoscopic"})

@@ -12,6 +12,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterable
 
+from spellchecker._trie import build_trie, search
 from spellchecker.utils import KeyT, PathOrStr, _parse_into_words, ensure_unicode, load_file, write_file
 
 
@@ -120,7 +121,8 @@ class SpellChecker:
         """int: The maximum edit distance to calculate.
 
         Note:
-            Valid values are 1 or 2; an invalid value is ignored and the current distance is kept
+            Any positive integer; an invalid value is ignored and the current distance is kept. Distances above 2
+            search a trie of the dictionary, built on first use (about 70 MB for English).
         """
         return self._distance
 
@@ -129,7 +131,7 @@ class SpellChecker:
         """Set the distance parameter."""
         tmp = self._distance
         try:
-            if 0 < int(val) <= 2:
+            if int(val) > 0:
                 tmp = int(val)
         except (ValueError, TypeError):
             pass
@@ -219,6 +221,25 @@ class SpellChecker:
         # if still not found, use the edit distance 1 to calc edit distance 2
         if self._distance == 2:
             tmp = self.known(list(self.__edit_distance_alt(res)))
+            if tmp:
+                return tmp
+        elif self._distance > 2:
+            return self._candidates_beyond_one(word)
+        return None
+
+    def _candidates_beyond_one(self, word: str) -> set[str] | None:
+        """Search the dictionary trie for the closest words between 2 and `distance` edits away.
+
+        Args:
+            word (str): The word, with no known words at edit distance 1
+
+        Returns:
+            set: The known words at the smallest distance found, or None if there are none
+        """
+        word = word if self._case_sensitive else word.lower()
+        for max_distance in range(2, self._distance + 1):
+            found = self._word_frequency._search(word, max_distance)
+            tmp = {w for w in found if self._check_if_should_check(w)}
             if tmp:
                 return tmp
         return None
@@ -344,6 +365,8 @@ class WordFrequency:
         "_tokenizer",
         "_case_sensitive",
         "_longest_word_length",
+        "_trie",
+        "_trie_size",
     ]
 
     def __init__(
@@ -357,6 +380,8 @@ class WordFrequency:
         self._letters: set[str] = set()
         self._case_sensitive = case_sensitive
         self._longest_word_length = 0
+        self._trie: dict | None = None
+        self._trie_size = 0
 
         self._tokenizer = _parse_into_words
         if tokenizer is not None:
@@ -606,6 +631,7 @@ class WordFrequency:
         """
         in_sync = len(self._dictionary) == self._unique_words
         self._dictionary.update(data)
+        self._trie = None
         if not in_sync or not self._dictionary:
             self._update_dictionary()
             return
@@ -616,8 +642,26 @@ class WordFrequency:
         self._total_words = sum(self._dictionary.values())
         self._unique_words = len(self._dictionary)
 
+    def _search(self, word: str, max_distance: int) -> dict[str, int]:
+        """Find the words within `max_distance` edits of `word` using a trie of the dictionary.
+
+        The trie is built on first use and rebuilt after the dictionary changes.
+
+        Args:
+            word (str): The normalized word to search for
+            max_distance (int): The maximum edit distance
+
+        Returns:
+            dict: The matching words mapped to their edit distance
+        """
+        if self._trie is None or self._trie_size != len(self._dictionary):
+            self._trie = build_trie(self._dictionary)
+            self._trie_size = len(self._dictionary)
+        return search(self._trie, word, max_distance)
+
     def _update_dictionary(self) -> None:
         """Recalculate the totals, longest word length and letters."""
+        self._trie = None
         if not self._dictionary:
             self._longest_word_length = 0
             self._total_words = 0
