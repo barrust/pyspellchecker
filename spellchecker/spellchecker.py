@@ -35,6 +35,9 @@ class SpellChecker:
         letters_per_edit (int): Limit distances above 2 to one edit per this many letters of the word being \
             corrected (never below 2), so short words are not matched to unrelated words. Defaults to 3; None \
             disables the limit.
+        max_word_length (int): Words longer than this are not spell checked: they are left out of `known` and \
+            `unknown` and returned unchanged by `correction`. Defaults to None, meaning the longest dictionary \
+            word plus `distance` (at least 3), beyond which no correction is possible.
 
     Note:
         Using a case sensitive dictionary can be slow to correct words.
@@ -44,7 +47,14 @@ class SpellChecker:
             dictionary, or if both language and local_dictionary are specified.
     """
 
-    __slots__ = ["_distance", "_word_frequency", "_tokenizer", "_case_sensitive", "_letters_per_edit"]
+    __slots__ = [
+        "_distance",
+        "_word_frequency",
+        "_tokenizer",
+        "_case_sensitive",
+        "_letters_per_edit",
+        "_max_word_length",
+    ]
 
     def __init__(
         self,
@@ -54,11 +64,14 @@ class SpellChecker:
         tokenizer: typing.Callable[[str], typing.Iterable[str]] | None = None,
         case_sensitive: bool = False,
         letters_per_edit: int | None = 3,
+        max_word_length: int | None = None,
     ) -> None:
         self._distance = 2  # default
         self.distance = distance  # use the setter value check
         self._letters_per_edit: int | None = None
         self.letters_per_edit = letters_per_edit
+        self._max_word_length: int | None = None
+        self.max_word_length = max_word_length
 
         if tokenizer:
             self._tokenizer = tokenizer
@@ -162,6 +175,29 @@ class SpellChecker:
         if val is not None and (isinstance(val, bool) or not isinstance(val, int) or val < 1):
             raise ValueError(f"letters_per_edit must be a positive integer or None, not {val!r}")
         self._letters_per_edit = val
+
+    @property
+    def max_word_length(self) -> int:
+        """int: The longest word that is spell checked.
+
+        Note:
+            Unless set explicitly, this is the longest dictionary word plus `distance`, or plus 3 for distances
+            below 3; set it to None to return to that default
+        """
+        if self._max_word_length is not None:
+            return self._max_word_length
+        return self._word_frequency.longest_word_length + max(3, self._distance)
+
+    @max_word_length.setter
+    def max_word_length(self, val: int | None) -> None:
+        """Set the longest word that is spell checked.
+
+        Raises:
+            ValueError: If the value is not a positive integer or None
+        """
+        if val is not None and (isinstance(val, bool) or not isinstance(val, int) or val < 1):
+            raise ValueError(f"max_word_length must be a positive integer or None, not {val!r}")
+        self._max_word_length = val
 
     def max_distance(self, word: KeyT) -> int:
         """Return the largest edit distance searched for `word`.
@@ -372,7 +408,7 @@ class SpellChecker:
     def _check_if_should_check(self, word: str) -> bool:
         if len(word) == 1 and word in string.punctuation:
             return False
-        if len(word) > self._word_frequency.longest_word_length + 3:  # allow removal of up to 2 letters
+        if len(word) > self.max_word_length:
             return False
         # these words pass the float(word) check so this will bypass that issue (#125)
         if word.lower() in ("nan", "inf", "infinity"):

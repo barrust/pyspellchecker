@@ -138,3 +138,32 @@ class TestEditDistance(unittest.TestCase):
         self.assertIsNone(capped.candidates("qzxwvk"))
         self.assertIsNotNone(uncapped.candidates("qzxwvk"))
         self.assertEqual(capped.correction("enviromnetall"), "environmental")
+
+    def test_max_word_length(self):
+        """max_word_length defaults to the longest word plus distance (at least 3) and can be set or reset"""
+        spell = SpellChecker(language=None, distance=3)
+        spell.word_frequency.load_words(["alpha", "beta"])
+        self.assertEqual(spell.max_word_length, 8)
+        spell.distance = 4
+        self.assertEqual(spell.max_word_length, 9)
+        spell.distance = 1
+        self.assertEqual(spell.max_word_length, 8)  # never less than longest + 3
+        spell.word_frequency.add("gammadelta")
+        self.assertEqual(spell.max_word_length, 13)
+        spell.max_word_length = 4
+        self.assertEqual(spell.max_word_length, 4)
+        self.assertEqual(spell.unknown(["epsilon", "eta"]), {"eta"})
+        self.assertEqual(spell.correction("epsilon"), "epsilon")
+        spell.max_word_length = None
+        self.assertEqual(spell.max_word_length, 13)
+        for bad in (0, -1, 1.5, "10", False):
+            with self.assertRaises(ValueError):
+                spell.max_word_length = bad
+
+    def test_max_word_length_allows_high_distance_corrections(self):
+        """words up to longest + distance can be corrected at higher distances"""
+        spell = SpellChecker(language=None, distance=4, letters_per_edit=None)
+        spell.word_frequency.load_words(["bob"])
+        self.assertEqual(spell.correction("bobbyy"), "bob")  # 3 deletions
+        self.assertEqual(spell.correction("bobbyyy"), "bob")  # 4 deletions, length = longest + distance
+        self.assertEqual(spell.correction("bobbyyyy"), "bobbyyyy")  # beyond max_word_length
