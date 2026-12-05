@@ -1,10 +1,10 @@
-"""Tests for edit distances above 2 (trie search)"""
+"""Tests for edit distances above 2 (sorted dictionary search)"""
 
 import random
 import unittest
 
 from spellchecker import SpellChecker
-from spellchecker._trie import build_trie, search
+from spellchecker._search import search, sorted_words
 
 
 def damerau_levenshtein(a, b):
@@ -65,20 +65,24 @@ class TestEditDistance(unittest.TestCase):
         spell.distance = -1
         self.assertEqual(spell.distance, 4)
 
-    def test_trie_matches_generated_edits(self):
-        """trie search finds the same known words as generating edits, at distance 1 and 2"""
+    def test_search_matches_generated_edits(self):
+        """search finds the same known words as generating edits, at distance 1 and 2"""
         wf = self.spell.word_frequency
         for word in self.typos[:40]:
             self.assertEqual(set(wf._search(word, 1)), self.spell.known(self.spell.edit_distance_1(word)), word)
             self.assertEqual(set(wf._search(word, 2)), self.spell.known(self.spell.edit_distance_2(word)), word)
 
-    def test_trie_matches_reference_distance(self):
-        """trie search at distance 3 equals a brute-force scan with the reference distance"""
+    def test_search_matches_reference_distance(self):
+        """search at distance 3 equals a brute-force scan with the reference distance"""
         words = ["apple", "apply", "maple", "ample", "people", "papal", "happen", "ape", "pale", "lapel", "plea"]
-        trie = build_trie(words)
+        ordered = sorted_words(words + [""])  # empty strings are never matched
+        self.assertEqual(ordered, sorted(words))
         for query in ["aplpe", "pepol", "elppa", "hpaenp", "x", "", "applesauce"]:
-            expected = {w: damerau_levenshtein(query, w) for w in words if damerau_levenshtein(query, w) <= 3}
-            self.assertEqual(search(trie, query, 3), expected, query)
+            for distance in (1, 2, 3, 4):
+                expected = {
+                    w: damerau_levenshtein(query, w) for w in words if damerau_levenshtein(query, w) <= distance
+                }
+                self.assertEqual(search(ordered, query, distance), expected, (query, distance))
 
     def test_candidates_unchanged_for_short_typos(self):
         """raising the distance does not change candidates found within 2 edits"""
@@ -96,8 +100,8 @@ class TestEditDistance(unittest.TestCase):
         self.assertIn("environmental", spell3.candidates("enviromnetall"))
         self.assertEqual(spell3.correction("enviromnetall"), "environmental")
 
-    def test_trie_rebuilt_after_changes(self):
-        """the trie reflects words added or removed after it was built"""
+    def test_search_rebuilt_after_changes(self):
+        """the search reflects words added or removed after it was built"""
         spell = SpellChecker(language=None, distance=3)
         spell.word_frequency.load_words(["kaleidoscope"])
         self.assertEqual(spell.candidates("kalidoscpoe"), {"kaleidoscope"})
