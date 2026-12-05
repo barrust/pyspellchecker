@@ -620,6 +620,23 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.word_frequency.total_words, 0)
         self.assertEqual(spell.word_frequency.letters, set())
 
+    def test_candidates_edit_distance_two_matches_definition(self):
+        """Test distance-2 candidates equal the known words among all strings two edits away"""
+        spell = SpellChecker()
+        for word in ["korrectud", "inconvient", "peotryy", "sumarise", "enviornmentt", "acommodatte", "xqzv"]:
+            self.assertEqual(spell.known(spell.edit_distance_1(word)), set())  # no distance-1 shortcut
+            expected = spell.known(spell.edit_distance_2(word)) or None
+            self.assertEqual(spell.candidates(word), expected)
+        self.assertEqual(spell.candidates("korrectud"), {"corrected"})
+
+    def test_candidates_edit_distance_two_case_sensitive(self):
+        """Test distance-2 candidates keep case when the dictionary is case sensitive"""
+        spell = SpellChecker(language=None, case_sensitive=True)
+        spell.word_frequency.load_words(["NASA", "nasal", "Paris"])
+        self.assertEqual(spell.candidates("NSAAx"), {"NASA"})
+        self.assertEqual(spell.candidates("praiss"), None)
+        self.assertEqual(spell.candidates("Praiss"), {"Paris"})
+
     def test_diacritics_mismatch(self):
         """Test diacritics mismatch"""
         spell = SpellChecker(language="fr")

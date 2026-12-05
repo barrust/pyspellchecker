@@ -292,7 +292,10 @@ class SpellChecker:
         """
         tmp_words = [ensure_unicode(w) for w in words]
         tmp = [w if self._case_sensitive else w.lower() for w in tmp_words if self._check_if_should_check(w)]
-        return [e2 for e1 in tmp for e2 in self.known(self.edit_distance_1(e1))]
+        # edit_distance_1 already returns normalized strings, so intersect them with the dictionary directly
+        # instead of passing each one through known(); only the few matches need the slower checks
+        dictionary = self._word_frequency.dictionary.keys()
+        return [e2 for e1 in tmp for e2 in self.edit_distance_1(e1) & dictionary if self._check_if_should_check(e2)]
 
     def _remove_diacritics(self, input_str: KeyT) -> str:
         """Remove diacritics from the input string.
