@@ -97,9 +97,20 @@ distance can be set higher to find them:
 Candidates are still taken from the smallest distance that has any, so words that are
 one or two edits from a correction get the same results as with the default distance.
 
-Distances above 2 search a tree of the dictionary that is built the first time it is
-needed (about 0.2 seconds and 70 MB of memory for English). Words with no close match
-take longer to check at higher distances, roughly doubling with each extra edit.
+Generating every string within three or more edits of a word takes seconds to minutes, so
+distances above 2 search the dictionary instead: the words are walked in sorted order,
+work is shared between words that begin with the same letters, and whole groups of words
+are skipped once their beginning is already too far from the word being corrected. Words
+with no close match take longer to check at higher distances, roughly doubling with each
+extra edit.
+
+A `trie <https://en.wikipedia.org/wiki/Trie>`__ (prefix tree) of the dictionary allows the
+same search and was measured as an alternative. Depending on the Python version, searching
+the sorted words was between 20% slower (Python 3.10) and 8% faster (Python 3.14) than
+searching the trie, but the trie took about 0.1-0.3 seconds to build and kept 71-89 MB
+of memory for English (130-164 MB for German), while the sorted word list takes a few
+milliseconds and 1.4 MB (2.9 MB for German). The sorted list is used for that reason. To repeat the
+comparison, run ``python scripts/benchmark_search.py`` from a source checkout.
 
 Two settings keep larger distances useful:
 
