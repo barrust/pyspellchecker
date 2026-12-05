@@ -7,6 +7,11 @@
 * Documentation fixes: complete language list, `word_usage_frequency` in the README, corrected quickstart examples
 * Performance: distance-2 corrections are about twice as fast
 * Performance: loading several language dictionaries is about twice as fast
+* Support edit distances above 2: `distance` accepts any positive integer (values above 2 were previously ignored)
+  * Distances above 2 walk the sorted dictionary instead of generating every string within `distance` edits; corrections within 2 edits are unchanged
+  * The sorted walk was chosen over a trie: between 20% slower (Python 3.10) and 8% faster (Python 3.14) to search, with about 1/50th of the memory and 1/20th of the build time (see `scripts/benchmark_search.py`)
+  * New `letters_per_edit` argument and property (default 3) limits distances above 2 by word length; `max_distance(word)` reports the distance searched
+  * New `max_word_length` argument and property sets the longest word that is spell checked (default: longest dictionary word plus `distance`, at least plus 3)
 
 ## Version 0.9.1 
 

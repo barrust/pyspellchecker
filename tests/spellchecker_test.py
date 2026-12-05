@@ -415,6 +415,12 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.correction("bobby"), "bob")
         self.assertEqual(spell.word_frequency.longest_word_length, 3)
         self.assertIsNone(spell.correction("bobbys"))
+        self.assertEqual(spell.max_word_length, 6)  # longest word + 3 for distances below 3
+        self.assertEqual(spell.correction("bobbyss"), "bobbyss")  # longer than max_word_length: not checked
+        self.assertEqual(spell.unknown(["bobbyss"]), set())
+        spell.max_word_length = 7
+        self.assertIsNone(spell.correction("bobbyss"))
+        self.assertEqual(spell.unknown(["bobbyss"]), {"bobbyss"})
 
     def test_extremely_large_words(self):
         """test when a word is just extremely large"""

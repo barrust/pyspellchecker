@@ -12,6 +12,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterable
 
+from spellchecker._search import search, sorted_words
 from spellchecker.utils import KeyT, PathOrStr, _parse_into_words, ensure_unicode, load_file, write_file
 
 
@@ -31,6 +32,12 @@ class SpellChecker:
             apostrophes within words.
         case_sensitive (bool): Flag to use a case sensitive dictionary or not, only available when not using a \
             language dictionary.
+        letters_per_edit (int): Limit distances above 2 to one edit per this many letters of the word being \
+            corrected (never below 2), so short words are not matched to unrelated words. Defaults to 3; None \
+            disables the limit.
+        max_word_length (int): Words longer than this are not spell checked: they are left out of `known` and \
+            `unknown` and returned unchanged by `correction`. Defaults to None, meaning the longest dictionary \
+            word plus `distance` (at least 3), beyond which no correction is possible.
 
     Note:
         Using a case sensitive dictionary can be slow to correct words.
@@ -40,7 +47,14 @@ class SpellChecker:
             dictionary, or if both language and local_dictionary are specified.
     """
 
-    __slots__ = ["_distance", "_word_frequency", "_tokenizer", "_case_sensitive"]
+    __slots__ = [
+        "_distance",
+        "_word_frequency",
+        "_tokenizer",
+        "_case_sensitive",
+        "_letters_per_edit",
+        "_max_word_length",
+    ]
 
     def __init__(
         self,
@@ -49,9 +63,15 @@ class SpellChecker:
         distance: int = 2,
         tokenizer: typing.Callable[[str], typing.Iterable[str]] | None = None,
         case_sensitive: bool = False,
+        letters_per_edit: int | None = 3,
+        max_word_length: int | None = None,
     ) -> None:
         self._distance = 2  # default
         self.distance = distance  # use the setter value check
+        self._letters_per_edit: int | None = None
+        self.letters_per_edit = letters_per_edit
+        self._max_word_length: int | None = None
+        self.max_word_length = max_word_length
 
         if tokenizer:
             self._tokenizer = tokenizer
@@ -120,7 +140,8 @@ class SpellChecker:
         """int: The maximum edit distance to calculate.
 
         Note:
-            Valid values are 1 or 2; an invalid value is ignored and the current distance is kept
+            Any positive integer; an invalid value is ignored and the current distance is kept. Distances above 2
+            search the sorted dictionary instead of generating every string within `distance` edits.
         """
         return self._distance
 
@@ -129,11 +150,67 @@ class SpellChecker:
         """Set the distance parameter."""
         tmp = self._distance
         try:
-            if 0 < int(val) <= 2:
+            if int(val) > 0:
                 tmp = int(val)
         except (ValueError, TypeError):
             pass
         self._distance = tmp
+
+    @property
+    def letters_per_edit(self) -> int | None:
+        """int: Allow one edit per this many letters of a word for distances above 2; None for no limit.
+
+        Note:
+            The limit never goes below an edit distance of 2
+        """
+        return self._letters_per_edit
+
+    @letters_per_edit.setter
+    def letters_per_edit(self, val: int | None) -> None:
+        """Set the letters per edit limit.
+
+        Raises:
+            ValueError: If the value is not a positive integer or None
+        """
+        if val is not None and (isinstance(val, bool) or not isinstance(val, int) or val < 1):
+            raise ValueError(f"letters_per_edit must be a positive integer or None, not {val!r}")
+        self._letters_per_edit = val
+
+    @property
+    def max_word_length(self) -> int:
+        """int: The longest word that is spell checked.
+
+        Note:
+            Unless set explicitly, this is the longest dictionary word plus `distance`, or plus 3 for distances
+            below 3; set it to None to return to that default
+        """
+        if self._max_word_length is not None:
+            return self._max_word_length
+        return self._word_frequency.longest_word_length + max(3, self._distance)
+
+    @max_word_length.setter
+    def max_word_length(self, val: int | None) -> None:
+        """Set the longest word that is spell checked.
+
+        Raises:
+            ValueError: If the value is not a positive integer or None
+        """
+        if val is not None and (isinstance(val, bool) or not isinstance(val, int) or val < 1):
+            raise ValueError(f"max_word_length must be a positive integer or None, not {val!r}")
+        self._max_word_length = val
+
+    def max_distance(self, word: KeyT) -> int:
+        """Return the largest edit distance searched for `word`.
+
+        Args:
+            word (str): The word to correct
+
+        Returns:
+            int: `distance`, limited by `letters_per_edit` when `distance` is above 2
+        """
+        if self._distance <= 2 or self._letters_per_edit is None:
+            return self._distance
+        return min(self._distance, max(2, len(ensure_unicode(word)) // self._letters_per_edit))
 
     def split_words(self, text: KeyT) -> typing.Iterable[str]:
         """Split text into individual `words` using the tokenizer.
@@ -219,6 +296,25 @@ class SpellChecker:
         # if still not found, use the edit distance 1 to calc edit distance 2
         if self._distance == 2:
             tmp = self.known(list(self.__edit_distance_alt(res)))
+            if tmp:
+                return tmp
+        elif self._distance > 2:
+            return self._candidates_beyond_one(word)
+        return None
+
+    def _candidates_beyond_one(self, word: str) -> set[str] | None:
+        """Search the sorted dictionary for the closest words between 2 and `distance` edits away.
+
+        Args:
+            word (str): The word, with no known words at edit distance 1
+
+        Returns:
+            set: The known words at the smallest distance found, or None if there are none
+        """
+        word = word if self._case_sensitive else word.lower()
+        for max_distance in range(2, self.max_distance(word) + 1):
+            found = self._word_frequency._search(word, max_distance)
+            tmp = {w for w in found if self._check_if_should_check(w)}
             if tmp:
                 return tmp
         return None
@@ -312,7 +408,7 @@ class SpellChecker:
     def _check_if_should_check(self, word: str) -> bool:
         if len(word) == 1 and word in string.punctuation:
             return False
-        if len(word) > self._word_frequency.longest_word_length + 3:  # allow removal of up to 2 letters
+        if len(word) > self.max_word_length:
             return False
         # these words pass the float(word) check so this will bypass that issue (#125)
         if word.lower() in ("nan", "inf", "infinity"):
@@ -344,6 +440,8 @@ class WordFrequency:
         "_tokenizer",
         "_case_sensitive",
         "_longest_word_length",
+        "_sorted_words",
+        "_sorted_size",
     ]
 
     def __init__(
@@ -357,6 +455,8 @@ class WordFrequency:
         self._letters: set[str] = set()
         self._case_sensitive = case_sensitive
         self._longest_word_length = 0
+        self._sorted_words: list[str] | None = None
+        self._sorted_size = 0
 
         self._tokenizer = _parse_into_words
         if tokenizer is not None:
@@ -606,6 +706,7 @@ class WordFrequency:
         """
         in_sync = len(self._dictionary) == self._unique_words
         self._dictionary.update(data)
+        self._sorted_words = None
         if not in_sync or not self._dictionary:
             self._update_dictionary()
             return
@@ -616,8 +717,26 @@ class WordFrequency:
         self._total_words = sum(self._dictionary.values())
         self._unique_words = len(self._dictionary)
 
+    def _search(self, word: str, max_distance: int) -> dict[str, int]:
+        """Find the words within `max_distance` edits of `word` by walking the sorted dictionary.
+
+        The sorted word list is built on first use and rebuilt after the dictionary changes.
+
+        Args:
+            word (str): The normalized word to search for
+            max_distance (int): The maximum edit distance
+
+        Returns:
+            dict: The matching words mapped to their edit distance
+        """
+        if self._sorted_words is None or self._sorted_size != len(self._dictionary):
+            self._sorted_words = sorted_words(self._dictionary)
+            self._sorted_size = len(self._dictionary)
+        return search(self._sorted_words, word, max_distance)
+
     def _update_dictionary(self) -> None:
         """Recalculate the totals, longest word length and letters."""
+        self._sorted_words = None
         if not self._dictionary:
             self._longest_word_length = 0
             self._total_words = 0
