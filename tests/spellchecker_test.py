@@ -620,6 +620,73 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.word_frequency.total_words, 0)
         self.assertEqual(spell.word_frequency.letters, set())
 
+    def test_candidates_edit_distance_two_matches_definition(self):
+        """Test distance-2 candidates equal the known words among all strings two edits away"""
+        spell = SpellChecker()
+        for word in ["korrectud", "inconvient", "peotryy", "sumarise", "enviornmentt", "acommodatte", "xqzv"]:
+            self.assertEqual(spell.known(spell.edit_distance_1(word)), set())  # no distance-1 shortcut
+            expected = spell.known(spell.edit_distance_2(word)) or None
+            self.assertEqual(spell.candidates(word), expected)
+        self.assertEqual(spell.candidates("korrectud"), {"corrected"})
+
+    def test_candidates_edit_distance_two_case_sensitive(self):
+        """Test distance-2 candidates keep case when the dictionary is case sensitive"""
+        spell = SpellChecker(language=None, case_sensitive=True)
+        spell.word_frequency.load_words(["NASA", "nasal", "Paris"])
+        self.assertEqual(spell.candidates("NSAAx"), {"NASA"})
+        self.assertEqual(spell.candidates("praiss"), None)
+        self.assertEqual(spell.candidates("Praiss"), {"Paris"})
+
+    def assert_statistics_match_dictionary(self, word_frequency):
+        """Assert the cached statistics equal a full recalculation from the dictionary"""
+        words = word_frequency.dictionary
+        self.assertEqual(word_frequency.unique_words, len(words))
+        self.assertEqual(word_frequency.total_words, sum(words.values()))
+        self.assertEqual(word_frequency.longest_word_length, max(map(len, words), default=0))
+        self.assertEqual(word_frequency.letters, set("".join(words)))
+
+    def test_statistics_after_loads_and_removals(self):
+        """Test incremental statistics stay equal to a full recalculation"""
+        spell = SpellChecker(language=None)
+        wf = spell.word_frequency
+        self.assert_statistics_match_dictionary(wf)
+        wf.load_words(["apple", "Banana", "apple"])
+        self.assert_statistics_match_dictionary(wf)
+        wf.load_text("Ünïcödé text, with a supercalifragilistic word")
+        self.assert_statistics_match_dictionary(wf)
+        wf.load_json({"Zebra": 3, "zebra": 2, "Ωmega": 1})
+        self.assert_statistics_match_dictionary(wf)
+        wf.add("quixotic", 7)
+        wf.load_words([])
+        self.assert_statistics_match_dictionary(wf)
+        wf.remove("supercalifragilistic")
+        wf.remove_words(["Ωmega"])
+        self.assert_statistics_match_dictionary(wf)
+        self.assertNotIn("Ω", wf.letters)
+        self.assertEqual(wf.longest_word_length, len("quixotic"))
+        wf.load_text_file(f"{os.path.dirname(__file__)}/resources/small_doc.txt")
+        self.assert_statistics_match_dictionary(wf)
+
+    def test_statistics_multiple_languages(self):
+        """Test statistics after loading several language dictionaries"""
+        spell = SpellChecker(language=["en", "es", "ru"])
+        self.assert_statistics_match_dictionary(spell.word_frequency)
+
+    def test_statistics_after_direct_dictionary_change(self):
+        """Test loads recalculate everything when the dictionary was changed directly"""
+        spell = SpellChecker(language=None)
+        wf = spell.word_frequency
+        wf.load_words(["short", "words"])
+        long_word = "pneumonoultramicroscopicsilicovolcanoconiosis"
+        wf.dictionary[long_word] = 1  # bypasses the WordFrequency methods
+        wf.add("next")
+        self.assert_statistics_match_dictionary(wf)
+        self.assertEqual(wf.longest_word_length, len(long_word))
+        del wf.dictionary[long_word]
+        wf.add("again")
+        self.assert_statistics_match_dictionary(wf)
+        self.assertEqual(wf.longest_word_length, len("short"))
+
     def test_diacritics_mismatch(self):
         """Test diacritics mismatch"""
         spell = SpellChecker(language="fr")
