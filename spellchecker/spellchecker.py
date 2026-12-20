@@ -389,7 +389,12 @@ class WordFrequency:
             int | None: Returns the number of instances of key, or None if not in the dictionary
         """
         key = ensure_unicode(key)
-        return self._dictionary.pop(key if self._case_sensitive else key.lower(), default)
+        key = key if self._case_sensitive else key.lower()
+        if key not in self._dictionary:
+            return default
+        value = self._dictionary.pop(key)
+        self._update_dictionary()
+        return value
 
     @property
     def dictionary(self) -> dict[str, int]:
@@ -573,7 +578,7 @@ class WordFrequency:
         """
         words = [ensure_unicode(w) for w in words]
         for word in words:
-            self.pop(word)
+            self._dictionary.pop(word if self._case_sensitive else word.lower(), None)
         self._update_dictionary()
 
     def remove(self, word: KeyT) -> None:
@@ -582,8 +587,7 @@ class WordFrequency:
         Args:
             word (str): The word to remove
         """
-        self.pop(word)
-        self._update_dictionary()
+        self.remove_words([word])
 
     def remove_by_threshold(self, threshold: int = 5) -> None:
         """Remove all words at, or below, the provided threshold.
