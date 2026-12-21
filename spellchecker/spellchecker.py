@@ -498,8 +498,9 @@ class WordFrequency:
             encoding (str): The encoding of the dictionary
         """
         with load_file(filename, encoding) as data:
-            data = data if self._case_sensitive else data.lower()
-            self._add_to_dictionary(json.loads(data))
+            # Lowercase the parsed words, not the JSON text: export() writes non-ASCII letters as \uXXXX escapes,
+            # which lowercasing the text leaves unchanged, and load_json() also sums words that differ only in case
+            self.load_json(json.loads(data))
 
     def load_json(self, data: dict[str, int]) -> None:
         """Load in a pre-built word frequency list.
