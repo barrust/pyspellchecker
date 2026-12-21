@@ -489,7 +489,12 @@ class WordFrequency:
             int | None: Returns the number of instances of key, or None if not in the dictionary
         """
         key = ensure_unicode(key)
-        return self._dictionary.pop(key if self._case_sensitive else key.lower(), default)
+        key = key if self._case_sensitive else key.lower()
+        if key not in self._dictionary:
+            return default
+        value = self._dictionary.pop(key)
+        self._update_dictionary()
+        return value
 
     @property
     def dictionary(self) -> dict[str, int]:
@@ -593,8 +598,9 @@ class WordFrequency:
             encoding (str): The encoding of the dictionary
         """
         with load_file(filename, encoding) as data:
-            data = data if self._case_sensitive else data.lower()
-            self._add_to_dictionary(json.loads(data))
+            # Lowercase the parsed words, not the JSON text: export() writes non-ASCII letters as \uXXXX escapes,
+            # which lowercasing the text leaves unchanged, and load_json() also sums words that differ only in case
+            self.load_json(json.loads(data))
 
     def load_json(self, data: dict[str, int]) -> None:
         """Load in a pre-built word frequency list.
@@ -673,7 +679,7 @@ class WordFrequency:
         """
         words = [ensure_unicode(w) for w in words]
         for word in words:
-            self.pop(word)
+            self._dictionary.pop(word if self._case_sensitive else word.lower(), None)
         self._update_dictionary()
 
     def remove(self, word: KeyT) -> None:
@@ -682,8 +688,7 @@ class WordFrequency:
         Args:
             word (str): The word to remove
         """
-        self.pop(word)
-        self._update_dictionary()
+        self.remove_words([word])
 
     def remove_by_threshold(self, threshold: int = 5) -> None:
         """Remove all words at, or below, the provided threshold.

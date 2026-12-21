@@ -1,6 +1,7 @@
 """Unittest class"""
 
 import os
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -337,6 +338,21 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell["python"], 5)
         self.assertEqual(spell.word_frequency.unique_words, 2)
 
+    def test_load_dictionary_case_insensitive(self):
+        """test that load_dictionary lowercases escaped non-ASCII words and sums words that differ only in case."""
+        spell = SpellChecker(language=None, case_sensitive=True)
+        spell.word_frequency.load_words(["École", "Москва", "Paris", "paris", "paris"])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            filepath = os.path.join(tmpdir, "dictionary.json.gz")
+            spell.export(filepath, gzipped=True)  # writes non-ASCII letters as \uXXXX escapes
+            sp = SpellChecker(language=None, local_dictionary=filepath)
+        self.assertEqual(sp["école"], 1)
+        self.assertEqual(sp.known(["École", "москва"]), {"école", "москва"})
+        self.assertEqual(sp["paris"], 3)
+        self.assertEqual(sp.word_frequency.unique_words, 3)
+        self.assertEqual(sp.word_frequency.total_words, 5)
+        self.assertNotIn("É", sp.word_frequency.letters)
+
     def test_checking_odd_word(self):
         """test checking a word that is really a number"""
         spell = SpellChecker()
@@ -466,6 +482,19 @@ class TestSpellChecker(unittest.TestCase):
         spell = SpellChecker()
         self.assertEqual("appleies" in spell, False)
         self.assertEqual(spell.word_frequency.pop("appleies", False), False)
+
+    def test_pop_updates_word_frequency_stats(self):
+        """test that popping a word updates the totals, letters and longest word length"""
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_words(["apple", "apple", "pear", "Kiwifruit"])
+        self.assertEqual(spell.word_frequency.pop("KIWIFRUIT"), 1)
+        self.assertEqual(spell.word_frequency.total_words, 3)
+        self.assertEqual(spell.word_frequency.unique_words, 2)
+        self.assertEqual(spell.word_frequency.longest_word_length, 5)
+        self.assertEqual(spell.word_frequency.letters, set("applear"))
+        self.assertEqual(spell.word_usage_frequency("apple"), 2 / 3)
+        self.assertEqual(spell.word_frequency.pop("kiwifruit", 0), 0)
+        self.assertEqual(spell.word_frequency.total_words, 3)
 
     def test_adding_unicode(self):
         """test adding a unicode word to the dictionary"""
