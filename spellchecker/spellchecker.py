@@ -187,7 +187,7 @@ class SpellChecker:
         if not candidates:
             return None
         # Prefer exact matches with incorrect diacritics
-        word_no_accents = self._remove_diacritics(word)
+        word_no_accents = self._remove_diacritics(word if self._case_sensitive else word.lower())
         diacritics_candidates = [c for c in candidates if self._remove_diacritics(c) == word_no_accents]
         if diacritics_candidates:
             return max(diacritics_candidates, key=self.__getitem__)

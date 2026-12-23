@@ -716,6 +716,14 @@ class TestSpellChecker(unittest.TestCase):
         self.assert_statistics_match_dictionary(wf)
         self.assertEqual(wf.longest_word_length, len("short"))
 
+    def test_capitalized_diacritics_mismatch(self):
+        """Prefer the accented spelling regardless of input case."""
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_json({"émission": 1, "mission": 9})
+        self.assertEqual(spell.correction("Emission"), "émission")
+        self.assertEqual(spell.correction("EMISSION"), "émission")
+        self.assertEqual(spell.correction("Émission"), "Émission")
+
     def test_diacritics_mismatch(self):
         """Test diacritics mismatch"""
         spell = SpellChecker(language="fr")
