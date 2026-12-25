@@ -40,9 +40,10 @@ created and how they can be updated and improved, please see the
 
 ``pyspellchecker`` supports **Python 3.10** and newer.
 
-``pyspellchecker`` allows for the setting of the Levenshtein Distance (up to two) to check.
-For longer words, it is highly recommended to use a distance of 1 and not the
-default 2. See the quickstart to find how one can change the distance parameter.
+``pyspellchecker`` allows for the setting of the Levenshtein Distance to check; the
+default is 2. Distances above 2 can find corrections for badly misspelled words, and a
+distance of 1 is faster for long words. See the quickstart to find how one can change
+the distance parameter.
 
 
 Installation
