@@ -641,6 +641,25 @@ class TestSpellChecker(unittest.TestCase):
         # numbers are still not checked
         self.assertEqual(spell.known(["1e5"]), set())
 
+    def test_punctuation_and_symbols_not_checked(self):
+        """Test that punctuation and symbols are left as they are"""
+        spell = SpellChecker()
+        for word in ["-", "—", "“", "…", "€", "😊", "...", "--", "?!", ""]:
+            with self.subTest(word=word):
+                self.assertEqual(spell.unknown([word]), set())
+                self.assertEqual(spell.candidates(word), {word})
+                self.assertEqual(spell.correction(word), word)
+        # words with punctuation are still checked
+        self.assertEqual(spell.unknown(["speling…"]), {"speling…"})
+        self.assertEqual(spell.correction("speling…"), "spelling")
+
+    def test_punctuation_and_symbols_in_dictionary(self):
+        """Test that punctuation and symbols added to the dictionary are known"""
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_words([":)", "😊", "smile"])
+        self.assertEqual(spell.known([":)", "😊", ":("]), {":)", "😊"})
+        self.assertEqual(spell.unknown([":)", "😊"]), set())
+
     def test_empty_dictionary(self):
         """Test empty dictionary properties"""
         spell = SpellChecker(language=None)

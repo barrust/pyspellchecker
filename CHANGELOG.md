@@ -5,6 +5,7 @@
 * Add Python 3.15 support
 * Lint with `ruff check` in CI, including Google-style docstring rules
 * Documentation fixes: complete language list, `word_usage_frequency` in the README, corrected quickstart examples
+* Fix: Leave punctuation and symbols such as `—`, `...` and `😊` as they are instead of correcting them to a word
 * Performance: distance-2 corrections are about twice as fast
 * Performance: loading several language dictionaries is about twice as fast
 
