@@ -2,7 +2,6 @@
 
 import copy
 import os
-import pickle
 import tempfile
 import unittest
 from collections import Counter
@@ -785,28 +784,15 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.correction("abcdefhg"), "abcdefgh")
         self.assertEqual(spell.word_usage_frequency("abcdefgh"), 2 / 3)
 
-    def test_direct_mutation_statistics_after_copy_or_pickle(self):
+    def test_direct_mutation_statistics_after_deepcopy(self):
         """A copied checker retains the statistics' mutation version"""
         spell = SpellChecker(language=None)
         spell.word_frequency.load_words(["cat", "cot"])
         del spell.word_frequency.dictionary["cat"]
         spell.word_frequency.dictionary["giraffe"] = 4
-        for clone in (copy.deepcopy, lambda obj: pickle.loads(pickle.dumps(obj))):
-            with self.subTest(clone=clone):
-                copied = clone(spell)
-                copied.word_frequency.dictionary["cot"] = 3
-                self.assert_statistics_match_dictionary(copied.word_frequency)
-
-    def test_statistics_after_loading_legacy_pickle(self):
-        """Checkers pickled before mutation tracking remain usable"""
-        wf = SpellChecker(language=None).word_frequency
-        wf.load_words(["cat", "cot"])
-        wf._dictionary = Counter(wf.dictionary)
-        del wf._statistics_version
-        restored = pickle.loads(pickle.dumps(wf))
-        restored.dictionary.pop("cat")
-        restored.dictionary["giraffe"] = 4
-        self.assert_statistics_match_dictionary(restored)
+        copied = copy.deepcopy(spell)
+        copied.word_frequency.dictionary["cot"] = 3
+        self.assert_statistics_match_dictionary(copied.word_frequency)
 
     def test_copy_preserves_word_frequency_subclass_attributes(self):
         """Copying a subclass preserves its own attributes"""

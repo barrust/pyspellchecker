@@ -372,19 +372,6 @@ class WordFrequency:
         if tokenizer is not None:
             self._tokenizer = tokenizer  # type:  ignore
 
-    def __setstate__(self, state: tuple[dict[str, object] | None, dict[str, object]]) -> None:
-        """Restore checkers serialized before dictionary mutation tracking was added."""
-        instance_attributes, attributes = state
-        if instance_attributes is not None:
-            vars(self).update(instance_attributes)
-        for name, value in attributes.items():
-            setattr(self, name, value)
-        if not isinstance(self._dictionary, _VersionedCounter):
-            self._dictionary = _VersionedCounter(self._dictionary)
-            self._statistics_version = -1
-        elif "_statistics_version" not in attributes:
-            self._statistics_version = -1
-
     def __contains__(self, key: KeyT) -> bool:
         """Return True if the word is in the dictionary."""
         key = ensure_unicode(key)
