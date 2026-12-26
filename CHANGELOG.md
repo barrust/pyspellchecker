@@ -7,6 +7,7 @@
 * Documentation fixes: complete language list, `word_usage_frequency` in the README, corrected quickstart examples
 * Performance: distance-2 corrections are about twice as fast
 * Performance: loading several language dictionaries is about twice as fast
+* Refresh word-frequency statistics after direct mutations to the dictionary
 
 ## Version 0.9.1 
 

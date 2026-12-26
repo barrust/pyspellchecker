@@ -12,7 +12,15 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterable
 
-from spellchecker.utils import KeyT, PathOrStr, _parse_into_words, ensure_unicode, load_file, write_file
+from spellchecker.utils import (
+    KeyT,
+    PathOrStr,
+    _parse_into_words,
+    _VersionedCounter,
+    ensure_unicode,
+    load_file,
+    write_file,
+)
 
 
 class SpellChecker:
@@ -344,6 +352,7 @@ class WordFrequency:
         "_tokenizer",
         "_case_sensitive",
         "_longest_word_length",
+        "_statistics_version",
     ]
 
     def __init__(
@@ -351,16 +360,30 @@ class WordFrequency:
         tokenizer: typing.Callable[[str], typing.Iterable[str]] | None = None,
         case_sensitive: bool = False,
     ) -> None:
-        self._dictionary: typing.Counter = Counter()
+        self._dictionary = _VersionedCounter()
         self._total_words = 0
         self._unique_words = 0
         self._letters: set[str] = set()
         self._case_sensitive = case_sensitive
         self._longest_word_length = 0
+        self._statistics_version = self._dictionary._version
 
         self._tokenizer = _parse_into_words
         if tokenizer is not None:
             self._tokenizer = tokenizer  # type:  ignore
+
+    def __setstate__(self, state: tuple[dict[str, object] | None, dict[str, object]]) -> None:
+        """Restore checkers serialized before dictionary mutation tracking was added."""
+        instance_attributes, attributes = state
+        if instance_attributes is not None:
+            vars(self).update(instance_attributes)
+        for name, value in attributes.items():
+            setattr(self, name, value)
+        if not isinstance(self._dictionary, _VersionedCounter):
+            self._dictionary = _VersionedCounter(self._dictionary)
+            self._statistics_version = -1
+        elif "_statistics_version" not in attributes:
+            self._statistics_version = -1
 
     def __contains__(self, key: KeyT) -> bool:
         """Return True if the word is in the dictionary."""
@@ -402,6 +425,8 @@ class WordFrequency:
 
         Note:
             Not settable
+
+            Statistics are refreshed when next accessed after direct changes to the dictionary.
         """
         return self._dictionary
 
@@ -412,6 +437,7 @@ class WordFrequency:
         Note:
             Not settable
         """
+        self._refresh_statistics()
         return self._total_words
 
     @property
@@ -421,6 +447,7 @@ class WordFrequency:
         Note:
             Not settable
         """
+        self._refresh_statistics()
         return self._unique_words
 
     @property
@@ -430,6 +457,7 @@ class WordFrequency:
         Note:
             Not settable
         """
+        self._refresh_statistics()
         return self._letters
 
     @property
@@ -439,6 +467,7 @@ class WordFrequency:
         Note:
             Not settable
         """
+        self._refresh_statistics()
         return self._longest_word_length
 
     def tokenize(self, text: KeyT) -> typing.Iterator[str]:
@@ -603,14 +632,13 @@ class WordFrequency:
         """Add word counts to the dictionary and update the statistics from the new words only.
 
         Rescanning the whole dictionary after every load is slow when several large dictionaries are loaded. If
-        the dictionary was changed directly since the last update (its size no longer matches `unique_words`),
-        everything is recalculated instead.
+        the dictionary was changed directly since the last update, everything is recalculated instead.
 
         Args:
             data (dict): The words and counts to add; keys must already be normalized for case
         """
-        in_sync = len(self._dictionary) == self._unique_words
-        self._dictionary.update(data)
+        in_sync = self._statistics_version == self._dictionary._version
+        self._dictionary._update_from_mapping(data)
         if not in_sync or not self._dictionary:
             self._update_dictionary()
             return
@@ -620,6 +648,12 @@ class WordFrequency:
             self._letters = self._letters | set("".join(words))
         self._total_words = sum(self._dictionary.values())
         self._unique_words = len(self._dictionary)
+        self._statistics_version = self._dictionary._version
+
+    def _refresh_statistics(self) -> None:
+        """Recalculate statistics only if the dictionary has changed."""
+        if self._statistics_version != self._dictionary._version:
+            self._update_dictionary()
 
     def _update_dictionary(self) -> None:
         """Recalculate the totals, longest word length and letters."""
@@ -628,9 +662,11 @@ class WordFrequency:
             self._total_words = 0
             self._unique_words = 0
             self._letters = set()
+            self._statistics_version = self._dictionary._version
             return
         keys = self._dictionary.keys()
         self._longest_word_length = max(map(len, keys))
         self._total_words = sum(self._dictionary.values())
         self._unique_words = len(keys)
         self._letters = set().union(*keys)
+        self._statistics_version = self._dictionary._version
