@@ -130,7 +130,7 @@ def write_file(filepath: PathOrStr, encoding: str, gzipped: bool, data: str) -> 
         data (str): The data to be written out
     """
     if gzipped:
-        with gzip.open(filepath, "wt") as fobj:
+        with gzip.open(filepath, "wt", encoding=encoding) as fobj:
             fobj.write(data)
     else:
         with open(filepath, "w", encoding=encoding) as fobj:

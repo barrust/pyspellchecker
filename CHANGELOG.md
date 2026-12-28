@@ -3,6 +3,7 @@
 ## Unreleased
 
 * Add Python 3.15 support
+* Fix: `SpellChecker.export()` uses the requested encoding when writing a gzipped file
 * Lint with `ruff check` in CI, including Google-style docstring rules
 * Documentation fixes: complete language list, `word_usage_frequency` in the README, corrected quickstart examples
 * Performance: distance-2 corrections are about twice as fast
