@@ -15,6 +15,13 @@ from collections.abc import Iterable
 from spellchecker.utils import KeyT, PathOrStr, _parse_into_words, ensure_unicode, load_file, write_file
 
 
+def _normalize_word(text: str) -> str:
+    """Normalize non-ASCII text to NFC to match the built-in dictionaries."""
+    if text.isascii() or unicodedata.is_normalized("NFC", text):
+        return text
+    return unicodedata.normalize("NFC", text)
+
+
 class SpellChecker:
     """A simple spell checker based on the work by Peter Norvig.
 
@@ -144,7 +151,7 @@ class SpellChecker:
         Returns:
             list(str): A listing of all words in the provided text
         """
-        text = ensure_unicode(text)
+        text = _normalize_word(ensure_unicode(text))
         return self._tokenizer(text)
 
     def export(self, filepath: PathOrStr, encoding: str = "utf-8", gzipped: bool = True) -> None:
@@ -182,7 +189,7 @@ class SpellChecker:
         Returns:
             str: The most likely candidate or None if no correction is present
         """
-        word = ensure_unicode(word)
+        word = _normalize_word(ensure_unicode(word))
         candidates = self.candidates(word)
         if not candidates:
             return None
@@ -204,7 +211,7 @@ class SpellChecker:
         Returns:
             set: The set of words that are possible candidates or None if there are no candidates
         """
-        word = ensure_unicode(word)
+        word = _normalize_word(ensure_unicode(word))
         if self.known([word]):  # short-cut if word is correct already
             return {word}
 
@@ -232,7 +239,7 @@ class SpellChecker:
         Returns:
             set: The set of those words from the input that are in the corpus
         """
-        tmp_words = [ensure_unicode(w) for w in words]
+        tmp_words = [_normalize_word(ensure_unicode(w)) for w in words]
         tmp = [w if self._case_sensitive else w.lower() for w in tmp_words]
         return {w for w in tmp if w in self._word_frequency.dictionary and self._check_if_should_check(w)}
 
@@ -245,7 +252,7 @@ class SpellChecker:
         Returns:
             set: The set of those words from the input that are not in the corpus
         """
-        tmp_words = [ensure_unicode(w) for w in words]
+        tmp_words = [_normalize_word(ensure_unicode(w)) for w in words]
         tmp = [w if self._case_sensitive else w.lower() for w in tmp_words if self._check_if_should_check(w)]
         return {w for w in tmp if w not in self._word_frequency.dictionary}
 
@@ -258,7 +265,9 @@ class SpellChecker:
         Returns:
             set: The set of strings that are edit distance one from the provided word
         """
-        tmp_word = ensure_unicode(word).lower() if not self._case_sensitive else ensure_unicode(word)
+        tmp_word = _normalize_word(ensure_unicode(word))
+        if not self._case_sensitive:
+            tmp_word = tmp_word.lower()
         if self._check_if_should_check(tmp_word) is False:
             return {tmp_word}
         letters = self._word_frequency.letters
@@ -278,7 +287,9 @@ class SpellChecker:
         Returns:
             list: The strings that are edit distance two from the provided word; may contain duplicates
         """
-        word = ensure_unicode(word).lower() if not self._case_sensitive else ensure_unicode(word)
+        word = _normalize_word(ensure_unicode(word))
+        if not self._case_sensitive:
+            word = word.lower()
         return [e2 for e1 in self.edit_distance_1(word) for e2 in self.edit_distance_1(e1)]
 
     def __edit_distance_alt(self, words: typing.Iterable[KeyT]) -> list[str]:
@@ -290,7 +301,7 @@ class SpellChecker:
         Returns:
             list: The known words that are one edit away from any of the provided words
         """
-        tmp_words = [ensure_unicode(w) for w in words]
+        tmp_words = [_normalize_word(ensure_unicode(w)) for w in words]
         tmp = [w if self._case_sensitive else w.lower() for w in tmp_words if self._check_if_should_check(w)]
         # edit_distance_1 already returns normalized strings, so intersect them with the dictionary directly
         # instead of passing each one through known(); only the few matches need the slower checks
@@ -364,13 +375,13 @@ class WordFrequency:
 
     def __contains__(self, key: KeyT) -> bool:
         """Return True if the word is in the dictionary."""
-        key = ensure_unicode(key)
+        key = _normalize_word(ensure_unicode(key))
         key = key if self._case_sensitive else key.lower()
         return key in self._dictionary
 
     def __getitem__(self, key: KeyT) -> int:
         """Return the number of times the word appears in the dictionary."""
-        key = ensure_unicode(key)
+        key = _normalize_word(ensure_unicode(key))
         key = key if self._case_sensitive else key.lower()
         return self._dictionary[key]
 
@@ -388,7 +399,7 @@ class WordFrequency:
         Returns:
             int | None: Returns the number of instances of key, or None if not in the dictionary
         """
-        key = ensure_unicode(key)
+        key = _normalize_word(ensure_unicode(key))
         key = key if self._case_sensitive else key.lower()
         if key not in self._dictionary:
             return default
@@ -453,7 +464,7 @@ class WordFrequency:
         Note:
             This is the same as the `spellchecker.split_words()` unless a tokenizer function was provided.
         """
-        tmp_text = ensure_unicode(text)
+        tmp_text = _normalize_word(ensure_unicode(text))
         for word in self._tokenizer(tmp_text):
             yield word if self._case_sensitive else word.lower()
 
@@ -508,14 +519,19 @@ class WordFrequency:
         Args:
             data (dict): The dictionary to be loaded
         """
-        if not self._case_sensitive:
-            lowered = {key.lower(): val for key, val in data.items()}
-            if len(lowered) != len(data):  # sum the counts of words that differ only in case
-                lowered = Counter()
+        if self._case_sensitive:
+            normalized = {_normalize_word(key): val for key, val in data.items()}
+            if len(normalized) != len(data):  # sum the counts of words that differ only in normalization
+                normalized = Counter()
                 for key, val in data.items():
-                    lowered[key.lower()] += val
-            data = lowered
-        self._add_to_dictionary(data)
+                    normalized[_normalize_word(key)] += val
+        else:
+            normalized = {_normalize_word(key).lower(): val for key, val in data.items()}
+            if len(normalized) != len(data):  # sum the counts of words that differ only in case or normalization
+                normalized = Counter()
+                for key, val in data.items():
+                    normalized[_normalize_word(key).lower()] += val
+        self._add_to_dictionary(normalized)
 
     def load_text_file(
         self,
@@ -544,9 +560,9 @@ class WordFrequency:
             text (str): The text to be loaded
             tokenizer (function): The function to use to tokenize a string
         """
-        text = ensure_unicode(text)
+        text = _normalize_word(ensure_unicode(text))
         if tokenizer:
-            words = [x if self._case_sensitive else x.lower() for x in tokenizer(text)]
+            words = [_normalize_word(x if self._case_sensitive else x.lower()) for x in tokenizer(text)]
         else:
             words = list(self.tokenize(text))
 
@@ -558,7 +574,7 @@ class WordFrequency:
         Args:
             words (list): The list of words to be loaded
         """
-        words = [ensure_unicode(w) for w in words]
+        words = [_normalize_word(ensure_unicode(w)) for w in words]
         self._add_to_dictionary(Counter([word if self._case_sensitive else word.lower() for word in words]))
 
     def add(self, word: KeyT, val: int = 1) -> None:
@@ -577,7 +593,7 @@ class WordFrequency:
         Args:
             words (list): The list of words to remove
         """
-        words = [ensure_unicode(w) for w in words]
+        words = [_normalize_word(ensure_unicode(w)) for w in words]
         for word in words:
             self._dictionary.pop(word if self._case_sensitive else word.lower(), None)
         self._update_dictionary()
