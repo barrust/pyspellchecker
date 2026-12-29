@@ -127,11 +127,13 @@ class SpellChecker:
     @distance.setter
     def distance(self, val: int) -> None:
         """Set the distance parameter."""
+        if isinstance(val, bool) or (isinstance(val, float) and not val.is_integer()):
+            return
         tmp = self._distance
         try:
             if 0 < int(val) <= 2:
                 tmp = int(val)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             pass
         self._distance = tmp
 
