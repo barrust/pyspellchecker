@@ -6,12 +6,60 @@ import gzip
 import re
 import typing
 import warnings
+from collections import Counter
 from pathlib import Path
 
 from spellchecker.info import __version__
 
 KeyT = str | bytes
 PathOrStr = Path | str
+
+
+class _VersionedCounter(Counter[str]):
+    """Track mutations, including dictionary methods that bypass item dunders."""
+
+    _version = 0
+
+    def __reduce__(self) -> tuple[type["_VersionedCounter"], tuple[dict[str, int]], dict[str, int]]:
+        return type(self), (dict(self),), {"_version": self._version}
+
+    def __setitem__(self, key: str, value: int) -> None:
+        self._version += 1
+        super().__setitem__(key, value)
+
+    def __delitem__(self, key: str) -> None:
+        self._version += 1
+        super().__delitem__(key)
+
+    def clear(self) -> None:
+        self._version += 1
+        super().clear()
+
+    def pop(self, key: str, *default: int | None) -> int | None:
+        self._version += 1
+        return super().pop(key, *default)
+
+    def popitem(self) -> tuple[str, int]:
+        self._version += 1
+        return super().popitem()
+
+    def setdefault(self, key: str, default: int | None = None) -> int | None:
+        self._version += 1
+        return super().setdefault(key, default)
+
+    def update(self, iterable: typing.Iterable[str] | typing.Mapping[str, int] | None = None, /, **kwds: int) -> None:
+        self._version += 1
+        super().update(iterable, **kwds)
+
+    def _update_from_mapping(self, values: typing.Mapping[str, int]) -> None:
+        """Update counts while tracking the bulk operation just once."""
+        self._version += 1
+        if not self:
+            dict.update(self, values)
+            return
+        get = self.get
+        for key, value in values.items():
+            dict.__setitem__(self, key, value + get(key, 0))
 
 
 def fail_after(version: str) -> typing.Callable:

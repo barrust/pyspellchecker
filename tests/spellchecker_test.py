@@ -1,11 +1,13 @@
 """Unittest class"""
 
+import copy
 import os
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
-from spellchecker import SpellChecker
+from spellchecker import SpellChecker, WordFrequency
 
 
 class TestSpellChecker(unittest.TestCase):
@@ -715,6 +717,93 @@ class TestSpellChecker(unittest.TestCase):
         wf.add("again")
         self.assert_statistics_match_dictionary(wf)
         self.assertEqual(wf.longest_word_length, len("short"))
+
+    def test_statistics_refresh_after_direct_dictionary_mutations(self):
+        """Each statistic refreshes after same-size changes to the exposed dictionary"""
+        expected = {
+            "total_words": 5,
+            "unique_words": 2,
+            "letters": set("cotzebra"),
+            "longest_word_length": 5,
+        }
+        for statistic, value in expected.items():
+            with self.subTest(statistic=statistic):
+                wf = SpellChecker(language=None).word_frequency
+                wf.load_words(["cat", "cot"])
+                wf.dictionary.pop("cat")
+                wf.dictionary.setdefault("zebra", 4)
+                self.assertEqual(getattr(wf, statistic), value)
+                self.assert_statistics_match_dictionary(wf)
+
+        wf.dictionary.clear()
+        self.assert_statistics_match_dictionary(wf)
+
+    def test_statistics_after_same_size_change_then_load(self):
+        """Incremental loads account for earlier direct replacements and count changes"""
+        wf = SpellChecker(language=None).word_frequency
+        wf.load_words(["cat", "cot"])
+        del wf.dictionary["cat"]
+        wf.dictionary["giraffe"] = 4
+        wf.dictionary["cot"] = 3
+        wf.add("dog")
+        self.assert_statistics_match_dictionary(wf)
+        self.assertEqual(wf.total_words, 8)
+        self.assertEqual(wf.longest_word_length, 7)
+
+    def test_statistics_after_bulk_counter_mutations(self):
+        """Counter bulk methods also invalidate cached statistics"""
+
+        def popitem_and_update(words):
+            words.popitem()
+            words.update({"zebra": 4})
+
+        def clear_and_update(words):
+            words.clear()
+            words.update({"cot": 1, "zebra": 4})
+
+        def update_and_subtract(words):
+            words.update({"cat": 5})
+            words.subtract({"cot": 1})
+
+        def inplace_operators(words):
+            words |= Counter({"zebra": 4})
+            words -= Counter({"cat": 1})
+
+        for mutate in (popitem_and_update, clear_and_update, update_and_subtract, inplace_operators):
+            with self.subTest(mutation=mutate.__name__):
+                wf = SpellChecker(language=None).word_frequency
+                wf.load_words(["cat", "cot"])
+                mutate(wf.dictionary)
+                self.assert_statistics_match_dictionary(wf)
+
+    def test_direct_dictionary_mutation_updates_spell_checking(self):
+        """Length and alphabet checks use updated statistics after a direct mutation"""
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_words(["cat"])
+        spell.word_frequency.dictionary["abcdefgh"] = 2
+        self.assertEqual(spell.correction("abcdefhg"), "abcdefgh")
+        self.assertEqual(spell.word_usage_frequency("abcdefgh"), 2 / 3)
+
+    def test_direct_mutation_statistics_after_deepcopy(self):
+        """A copied checker retains the statistics' mutation version"""
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_words(["cat", "cot"])
+        del spell.word_frequency.dictionary["cat"]
+        spell.word_frequency.dictionary["giraffe"] = 4
+        copied = copy.deepcopy(spell)
+        copied.word_frequency.dictionary["cot"] = 3
+        self.assert_statistics_match_dictionary(copied.word_frequency)
+
+    def test_copy_preserves_word_frequency_subclass_attributes(self):
+        """Copying a subclass preserves its own attributes"""
+
+        class CustomWordFrequency(WordFrequency):
+            pass
+
+        wf = CustomWordFrequency()
+        wf.custom_value = "kept"
+        copied = copy.deepcopy(wf)
+        self.assertEqual(copied.custom_value, "kept")
 
     def test_capitalized_diacritics_mismatch(self):
         """Prefer the accented spelling regardless of input case."""
