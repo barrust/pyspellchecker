@@ -10,7 +10,7 @@ pyspellchecker
 .. image:: https://github.com/barrust/pyspellchecker/workflows/Python%20package/badge.svg
     :target: https://github.com/barrust/pyspellchecker/actions?query=workflow%3A%22Python+package%22
     :alt: Build Status
-.. image:: https://codecov.io/gh/barrust/pyspellchecker/branch/master/graph/badge.svg?token=OdETiNgz9k
+.. image:: https://codecov.io/gh/barrust/pyspellchecker/branch/main/graph/badge.svg?token=OdETiNgz9k
     :target: https://codecov.io/gh/barrust/pyspellchecker
     :alt: Test Coverage
 .. image:: https://badge.fury.io/py/pyspellchecker.svg
