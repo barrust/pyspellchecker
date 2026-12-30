@@ -417,13 +417,41 @@ class TestSpellChecker(unittest.TestCase):
 
         os.remove(new_filepath)
 
+    def test_import_export_gzip_without_suffix(self):
+        """Default exports can be loaded regardless of the filename."""
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_words(["árbol", "árbol"])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for filepath in (Path(tmpdir, "vocab"), os.path.join(tmpdir, "vocab.json")):
+                with self.subTest(filepath=filepath):
+                    spell.export(filepath)
+                    sp = SpellChecker(language=None, local_dictionary=filepath)
+                    self.assertEqual(sp["árbol"], 2)
+                    self.assertEqual(sp.word_frequency.total_words, 2)
+                    self.assertEqual(sp.word_frequency.unique_words, 1)
+                    self.assertIn("á", sp.word_frequency.letters)
+
+                    sp = SpellChecker(language=None)
+                    sp.word_frequency.add("Árbol")
+                    sp.word_frequency.load_dictionary(filepath)
+                    self.assertEqual(sp["árbol"], 3)
+
+    def test_load_text_file_gzip_prefix(self):
+        """Plain Latin-1 text can start with the gzip header bytes."""
+        spell = SpellChecker(language=None)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            filepath = Path(tmpdir, "words.txt")
+            filepath.write_bytes(b"\x1f\x8b caf\xe9")
+            spell.word_frequency.load_text_file(filepath, encoding="latin-1")
+        self.assertEqual(spell["café"], 1)
+
     def test_import_export_encoding(self):
         """test that export uses the requested encoding, gzipped or not"""
         spell = SpellChecker(language=None)
         spell.word_frequency.load_words(["meh", "naïve"])
         with tempfile.TemporaryDirectory() as tmpdir:
-            for filename, gzipped in (("dictionary.json", False), ("dictionary.json.gz", True)):
-                with self.subTest(gzipped=gzipped):
+            for filename, gzipped in (("dictionary.json", False), ("dictionary.json.gz", True), ("vocab", True)):
+                with self.subTest(filename=filename):
                     filepath = os.path.join(tmpdir, filename)
                     spell.export(filepath, encoding="utf-16", gzipped=gzipped)
                     sp = SpellChecker(language=None)
