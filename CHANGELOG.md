@@ -9,6 +9,7 @@
 * Performance: loading several language dictionaries is about twice as fast
 * Refresh word-frequency statistics after direct mutations to the dictionary
 * Basque dictionary: remove five words damaged by a bad decode (`andere�oa` and similar); the correctly spelled words were already present
+* Basque dictionary: rebuilt by the build script, which now keeps rare words and hyphenated compounds; removes about 600 entries that are not Basque words (English contractions such as `don't`, foreign names, punctuation, and words with control characters from bad decodes)
 * Dictionary build script: always writes UTF-8 (it used the platform's default encoding) and leaves out damaged words; the Portuguese source word list is now UTF-8 like the others
 * Tests check that every built-in dictionary is UTF-8 and NFC, with no damaged words
 
