@@ -8,6 +8,9 @@
 * Performance: distance-2 corrections are about twice as fast
 * Performance: loading several language dictionaries is about twice as fast
 * Refresh word-frequency statistics after direct mutations to the dictionary
+* Basque dictionary: remove five words damaged by a bad decode (`andere�oa` and similar); the correctly spelled words were already present
+* Dictionary build script: always writes UTF-8 (it used the platform's default encoding) and leaves out damaged words; the Portuguese source word list is now UTF-8 like the others
+* Tests check that every built-in dictionary is UTF-8 and NFC, with no damaged words
 
 ## Version 0.9.1 
 
