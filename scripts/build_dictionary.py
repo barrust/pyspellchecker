@@ -31,6 +31,7 @@ import gzip
 import json
 import os
 import string
+import unicodedata
 from collections import Counter
 
 STRING_PUNCTUATION = tuple(string.punctuation)
@@ -66,6 +67,11 @@ def load_include_exclude(filename, encoding="utf-8"):
                 yield ln.strip().lower()
 
 
+def _is_damaged(word):
+    """Return True if the word contains U+FFFD or a control character (Unicode category Cc)."""
+    return any(char == "\ufffd" or unicodedata.category(char) == "Cc" for char in word)
+
+
 def export_word_frequency(filepath, word_frequency):
     """Export a word frequency as a json object, encoded as UTF-8.
 
@@ -73,13 +79,14 @@ def export_word_frequency(filepath, word_frequency):
         filepath (str):
         word_frequency (Counter):
     Note:
-        Words containing U+FFFD (the replacement character) were damaged by a bad decode
-        upstream; they can never match real text, so they are left out.
+        Words containing U+FFFD (the replacement character) or a control character (an accented
+        letter decoded wrongly) were damaged upstream; they can never match real text, so they
+        are left out.
     """
-    damaged = sorted(word for word in word_frequency if "�" in word)
+    damaged = sorted(word for word in word_frequency if _is_damaged(word))
     if damaged:
-        print(f"Leaving out {len(damaged)} words containing U+FFFD: {damaged}")
-        word_frequency = {word: count for word, count in word_frequency.items() if "�" not in word}
+        print(f"Leaving out {len(damaged)} words damaged by a bad decode: {[ascii(word) for word in damaged]}")
+        word_frequency = {word: count for word, count in word_frequency.items() if not _is_damaged(word)}
     with open(filepath, "w", encoding="utf-8") as f:
         json.dump(word_frequency, f, indent="", sort_keys=True, ensure_ascii=False)
 
