@@ -1,0 +1,76 @@
+"""Tests for scripts/build_dictionary.py."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+sys.path.insert(0, SCRIPTS)
+
+import build_dictionary  # noqa: E402  (scripts/ is not a package)
+
+
+class TestBuildDictionary(unittest.TestCase):
+    """Test the dictionary build script."""
+
+    def test_export_writes_utf8(self):
+        """The exported dictionary is UTF-8 on any platform, not the locale's default encoding."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = os.path.join(tmpdir, "words.json")
+            # -X warn_default_encoding reports every open() without an encoding, so a write that
+            # depends on the platform (e.g. cp1252 on Windows) fails here on any platform
+            code = (
+                "import sys; sys.path.insert(0, sys.argv[1]); import build_dictionary; "
+                "build_dictionary.export_word_frequency(sys.argv[2], "
+                "{'naïve': 2, 'andereño': 1, 'bad\\ufffd': 1, 'am\\x8elie': 1, 'می\\u200cزیدن': 1})"
+            )
+            strict = ["-X", "warn_default_encoding", "-W", "error::EncodingWarning"]
+            result = subprocess.run(
+                [sys.executable, *strict, "-c", code, SCRIPTS, output],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with open(output, encoding="utf-8") as fobj:
+                words = json.load(fobj)
+        # words damaged by a bad decode upstream (U+FFFD, control characters) are left out; Persian's
+        # zero-width non-joiner (U+200C) is part of the spelling and is kept
+        self.assertEqual(words, {"naïve": 2, "andereño": 1, "می\u200cزیدن": 1})
+
+    def test_include_exclude_strips_surrounding_punctuation(self):
+        """Words in include / exclude lists lose surrounding punctuation; apostrophes stay ASCII."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "it_include.txt")
+            with open(path, "w", encoding="utf-8") as fobj:
+                fobj.write("# comment\nStati Uniti d'America (Stati Uniti, USA)\nCôte d’Ivoire\nseme-alabak a.u.b.\n")
+            words = list(build_dictionary.load_include_exclude(path))
+        self.assertEqual(
+            words,
+            ["stati", "uniti", "d'america", "stati", "uniti", "usa", "côte", "d'ivoire", "seme-alabak", "a.u.b."],
+        )
+
+    def test_reference_words_skip_phrases(self):
+        """Reference word list entries with whitespace can never match a word, so they are left out."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "dutch.txt")
+            with open(path, "w", encoding="utf-8") as fobj:
+                fobj.write("zo'n\n's avonds\na capella\na.u.b.\n's-gravenhage\n")
+            words = build_dictionary.load_reference_words(path, set("abcdefghijklmnopqrstuvwxyz'"))
+        self.assertEqual(words, ["zo'n", "a.u.b.", "'s-gravenhage"])
+
+    def test_basque_drops_tripled_letters(self):
+        """Basque never repeats a letter three times, so "shhh" and "erraaaza" are left out."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            include, exclude = os.path.join(tmpdir, "eu_include.txt"), os.path.join(tmpdir, "eu_exclude.txt")
+            for path in (include, exclude):
+                open(path, "w", encoding="utf-8").close()
+            words = {"etxea": 9, "bat-batean": 3, "shhh": 6, "erraaaza": 2, "berrriro": 1, "don't": 4}
+            cleaned = build_dictionary.clean_basque(dict(words), exclude, include)
+        self.assertEqual(cleaned, {"etxea": 9, "bat-batean": 3})
+
+
+if __name__ == "__main__":
+    unittest.main()

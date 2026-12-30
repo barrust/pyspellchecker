@@ -30,7 +30,9 @@ import contextlib
 import gzip
 import json
 import os
+import re
 import string
+import unicodedata
 from collections import Counter
 
 STRING_PUNCTUATION = tuple(string.punctuation)
@@ -56,6 +58,11 @@ def load_file(filename, encoding="utf-8"):
             yield fobj
 
 
+# punctuation around a word in an include / exclude list, such as "(Stati Uniti, USA)"; apostrophes,
+# hyphens and dots are part of words ("all'abate", "seme-alabak", "a.u.b.")
+INCLUDE_EXCLUDE_STRIP = '()[]{},;:!?"“”«»'
+
+
 def load_include_exclude(filename, encoding="utf-8"):
     with load_file(filename=filename, encoding=encoding) as f:
         for line in f:
@@ -63,17 +70,49 @@ def load_include_exclude(filename, encoding="utf-8"):
                 continue
             line = line.strip().split()
             for ln in line:
-                yield ln.strip().lower()
+                word = ln.strip().strip(INCLUDE_EXCLUDE_STRIP).replace("’", "'").lower()
+                if word:
+                    yield word
+
+
+def load_reference_words(filepath, letters):
+    """Read the words of a reference word list (one per line) that start with one of `letters`.
+
+    Note:
+        Entries containing whitespace, such as the Dutch phrase "'s avonds", are left out: no tokenizer
+        produces them as a single word, so they could never match.
+    """
+    words = []
+    with load_file(filepath) as fobj:
+        for line in fobj:
+            if line[0].lower() in letters:
+                word = line.lower().strip()
+                if not any(char.isspace() for char in word):
+                    words.append(word)
+    return words
+
+
+def _is_damaged(word):
+    """Return True if the word contains U+FFFD or a control character (Unicode category Cc)."""
+    return any(char == "\ufffd" or unicodedata.category(char) == "Cc" for char in word)
 
 
 def export_word_frequency(filepath, word_frequency):
-    """Export a word frequency as a json object.
+    """Export a word frequency as a json object, encoded as UTF-8.
 
     Args:
         filepath (str):
         word_frequency (Counter):
+    Note:
+        Words containing U+FFFD (the replacement character) or a control character (an accented
+        letter decoded wrongly) were damaged upstream; they can never match real text, so they
+        are left out.
     """
-    with open(filepath, "w") as f:
+    damaged = sorted(word for word in word_frequency if _is_damaged(word))
+    if damaged:
+        print(f"Leaving out {len(damaged)} words damaged by a bad decode: {[ascii(word) for word in damaged]}")
+        word_frequency = {word: count for word, count in word_frequency.items() if not _is_damaged(word)}
+    with open(filepath, "w", encoding="utf-8") as f:
         json.dump(word_frequency, f, indent="", sort_keys=True, ensure_ascii=False)
 
 
@@ -143,7 +182,7 @@ def export_misfit_words(misfit_filepath, word_freq_filepath, word_frequency):
     misfitted_words = source_words.difference(final_words)
     misfitted_words = sorted(list(misfitted_words))
 
-    with open(misfit_filepath, "w+") as file:
+    with open(misfit_filepath, "w+", encoding="utf-8") as file:
         for word in misfitted_words:
             file.write(word)
             file.write("\n")
@@ -253,12 +292,7 @@ def clean_english(word_frequency, filepath_exclude, filepath_include, filepath_d
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -361,12 +395,7 @@ def clean_spanish(word_frequency, filepath_exclude, filepath_include, filepath_d
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -418,12 +447,7 @@ def clean_italian(word_frequency, filepath_exclude, filepath_include, filepath_d
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -490,12 +514,7 @@ def clean_german(word_frequency, filepath_exclude, filepath_include, filepath_di
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -562,12 +581,7 @@ def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_di
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -634,12 +648,7 @@ def clean_portuguese(word_frequency, filepath_exclude, filepath_include, filepat
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary, encoding="latin-1") as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -797,7 +806,8 @@ def clean_basque(word_frequency, filepath_exclude, filepath_include):
         filepath_exclude (str):
         filepath_include (str):
     """
-    letters = set("abcdefghijklmnopqrstuvwxyzñ")
+    # hyphenated compounds such as "bat-batean" and "seme-alabak" are Basque words
+    letters = set("abcdefghijklmnopqrstuvwxyzñ-")
 
     # fix issues with words containing other characters
     invalid_chars = list()
@@ -817,15 +827,16 @@ def clean_basque(word_frequency, filepath_exclude, filepath_include):
     for misfit in double_a:
         word_frequency.pop(misfit)
 
+    # remove words with the same letter three times in a row: Basque spelling never has them, so they are
+    # interjections and typos from the subtitles ("shhh", "mmm", "erraaaza")
+    tripled = [key for key in word_frequency if re.search(r"(.)\1\1", key)]
+    for misfit in tripled:
+        word_frequency.pop(misfit)
+
     # TODO: other possible fixes?
 
-    # remove small numbers
-    small_frequency = list()
-    for key in word_frequency:
-        if word_frequency[key] <= MINIMUM_FREQUENCY:
-            small_frequency.append(key)
-    for misfit in small_frequency:
-        word_frequency.pop(misfit)
+    # NOTE: unlike the other languages, rare words are kept: Basque forms words with suffixes, so most
+    # words seen only a few times are real inflected forms (half of the dictionary appears only once)
 
     # remove flagged misspellings
     for line in load_include_exclude(filepath_exclude):
@@ -1025,12 +1036,7 @@ def clean_dutch(word_frequency, filepath_exclude, filepath_include, filepath_dic
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -1174,7 +1180,7 @@ if __name__ == "__main__":
 
     # create include and exclude files before cleaning
     for filepath in (include_filepath, exclude_filepath):
-        with open(filepath, "a+"):
+        with open(filepath, "a+", encoding="utf-8"):
             pass
 
     # clean up the dictionary

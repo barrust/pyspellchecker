@@ -9,6 +9,14 @@
 * Performance: distance-2 corrections are about twice as fast
 * Performance: loading several language dictionaries is about twice as fast
 * Refresh word-frequency statistics after direct mutations to the dictionary
+* Basque dictionary: remove five words damaged by a bad decode (`andere�oa` and similar); the correctly spelled words were already present
+* Basque dictionary: rebuilt by the build script, which now keeps rare words and hyphenated compounds; removes about 600 entries that are not Basque words (English contractions such as `don't`, foreign names, punctuation, and words with control characters from bad decodes)
+* Dictionary build script: always writes UTF-8 (it used the platform's default encoding) and leaves out damaged words; the Portuguese source word list is now UTF-8 like the others
+* Basque dictionary: remove 45 interjections and typos with a letter repeated three times (`shhh`, `erraaaza`) and two run-together phrases
+* Dutch dictionary: remove 1,840 multi-word phrases such as `'s avonds`, which could never match a word
+* Italian and French dictionaries: remove fragments of country names (`(stati`, `usa)`); `d’ivoire` is now `d'ivoire`
+* Persian dictionary: `مشبهñبه` (a stray Latin letter) is now `مشبه‌به`
+* Tests check that every built-in dictionary is UTF-8 and NFC, with no damaged words, phrases or fragments
 
 ## Version 0.9.1 
 
