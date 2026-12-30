@@ -8,6 +8,9 @@ import tempfile
 import unittest
 
 SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+sys.path.insert(0, SCRIPTS)
+
+import build_dictionary  # noqa: E402  (scripts/ is not a package)
 
 
 class TestBuildDictionary(unittest.TestCase):
@@ -35,7 +38,28 @@ class TestBuildDictionary(unittest.TestCase):
                 words = json.load(fobj)
         # words damaged by a bad decode upstream (U+FFFD, control characters) are left out; Persian's
         # zero-width non-joiner (U+200C) is part of the spelling and is kept
-        self.assertEqual(words, {"naïve": 2, "andereño": 1, "می‌زیدن": 1})
+        self.assertEqual(words, {"naïve": 2, "andereño": 1, "می\u200cزیدن": 1})
+
+    def test_include_exclude_strips_surrounding_punctuation(self):
+        """Words in include / exclude lists lose surrounding punctuation; apostrophes stay ASCII."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "it_include.txt")
+            with open(path, "w", encoding="utf-8") as fobj:
+                fobj.write("# comment\nStati Uniti d'America (Stati Uniti, USA)\nCôte d’Ivoire\nseme-alabak a.u.b.\n")
+            words = list(build_dictionary.load_include_exclude(path))
+        self.assertEqual(
+            words,
+            ["stati", "uniti", "d'america", "stati", "uniti", "usa", "côte", "d'ivoire", "seme-alabak", "a.u.b."],
+        )
+
+    def test_reference_words_skip_phrases(self):
+        """Reference word list entries with whitespace can never match a word, so they are left out."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "dutch.txt")
+            with open(path, "w", encoding="utf-8") as fobj:
+                fobj.write("zo'n\n's avonds\na capella\na.u.b.\n's-gravenhage\n")
+            words = build_dictionary.load_reference_words(path, set("abcdefghijklmnopqrstuvwxyz'"))
+        self.assertEqual(words, ["zo'n", "a.u.b.", "'s-gravenhage"])
 
 
 if __name__ == "__main__":

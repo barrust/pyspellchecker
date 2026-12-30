@@ -57,6 +57,11 @@ def load_file(filename, encoding="utf-8"):
             yield fobj
 
 
+# punctuation around a word in an include / exclude list, such as "(Stati Uniti, USA)"; apostrophes,
+# hyphens and dots are part of words ("all'abate", "seme-alabak", "a.u.b.")
+INCLUDE_EXCLUDE_STRIP = '()[]{},;:!?"“”«»'
+
+
 def load_include_exclude(filename, encoding="utf-8"):
     with load_file(filename=filename, encoding=encoding) as f:
         for line in f:
@@ -64,7 +69,26 @@ def load_include_exclude(filename, encoding="utf-8"):
                 continue
             line = line.strip().split()
             for ln in line:
-                yield ln.strip().lower()
+                word = ln.strip().strip(INCLUDE_EXCLUDE_STRIP).replace("’", "'").lower()
+                if word:
+                    yield word
+
+
+def load_reference_words(filepath, letters):
+    """Read the words of a reference word list (one per line) that start with one of `letters`.
+
+    Note:
+        Entries containing whitespace, such as the Dutch phrase "'s avonds", are left out: no tokenizer
+        produces them as a single word, so they could never match.
+    """
+    words = []
+    with load_file(filepath) as fobj:
+        for line in fobj:
+            if line[0].lower() in letters:
+                word = line.lower().strip()
+                if not any(char.isspace() for char in word):
+                    words.append(word)
+    return words
 
 
 def _is_damaged(word):
@@ -267,12 +291,7 @@ def clean_english(word_frequency, filepath_exclude, filepath_include, filepath_d
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -375,12 +394,7 @@ def clean_spanish(word_frequency, filepath_exclude, filepath_include, filepath_d
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -432,12 +446,7 @@ def clean_italian(word_frequency, filepath_exclude, filepath_include, filepath_d
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -504,12 +513,7 @@ def clean_german(word_frequency, filepath_exclude, filepath_include, filepath_di
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -576,12 +580,7 @@ def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_di
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -648,12 +647,7 @@ def clean_portuguese(word_frequency, filepath_exclude, filepath_include, filepat
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
@@ -1035,12 +1029,7 @@ def clean_dutch(word_frequency, filepath_exclude, filepath_include, filepath_dic
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary) as fobj:
-        dictionary_words = []
-        for line in fobj:
-            if line[0].lower() in letters:
-                line = line.lower().strip()
-                dictionary_words.append(line)
+    dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
         if word not in dictionary_words:
