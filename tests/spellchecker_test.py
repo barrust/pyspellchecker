@@ -239,6 +239,26 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.distance, 1)
         self.assertIsInstance(spell.distance, int)
 
+    def test_edit_distance_rejects_bool_and_non_integer_floats(self):
+        """check that booleans, non-integer floats, and infinities are ignored by the distance setter."""
+        for invalid in (True, False, 1.5, 1.9, 2.9, float("inf"), float("-inf"), float("nan")):
+            with self.subTest(invalid=invalid):
+                spell = SpellChecker(language=None, distance=1)
+                spell.distance = invalid
+                self.assertEqual(spell.distance, 1)
+                self.assertIsInstance(spell.distance, int)
+
+                init_spell = SpellChecker(language=None, distance=invalid)
+                self.assertEqual(init_spell.distance, 2)
+                self.assertIsInstance(init_spell.distance, int)
+
+        spell = SpellChecker(language=None, distance=1.0)
+        self.assertEqual(spell.distance, 1)
+        self.assertIsInstance(spell.distance, int)
+        spell.distance = 2.0
+        self.assertEqual(spell.distance, 2)
+        self.assertIsInstance(spell.distance, int)
+
     def test_load_text_file(self):
         """test loading a text file"""
         here = os.path.dirname(__file__)
