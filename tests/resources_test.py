@@ -28,6 +28,16 @@ class TestResources(unittest.TestCase):
                 self.assertEqual([w for w in words if any(unicodedata.category(c) == "Cc" for c in w)], [])
                 self.assertEqual([w for w in words if not unicodedata.is_normalized("NFC", w)], [])
 
+    def test_dictionaries_have_no_phrases_or_fragments(self):
+        """No built-in word contains whitespace (it could never match) or is a fragment such as "(stati"."""
+        surrounding = '()[]{},;:!?"“”«»'
+        for path in sorted(glob.glob(os.path.join(RESOURCES, "*.json.gz"))):
+            with self.subTest(dictionary=os.path.basename(path)):
+                with gzip.open(path, "rt", encoding="utf-8") as fobj:
+                    words = json.load(fobj)
+                self.assertEqual([w for w in words if any(c.isspace() for c in w)], [])
+                self.assertEqual([w for w in words if w[0] in surrounding or w[-1] in surrounding], [])
+
 
 if __name__ == "__main__":
     unittest.main()
