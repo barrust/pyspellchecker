@@ -229,6 +229,13 @@ class SpellChecker:
         if not self._check_if_should_check(word):
             return {word}
 
+        # keep a known elided prefix ("l'ecole" -> "l'école") and correct the rest of the word
+        elided = self._split_elision(word if self._case_sensitive else word.lower())
+        if elided:
+            rest = self.candidates(elided[1])
+            if rest:
+                return {elided[0] + w for w in rest}
+
         # get edit distance 1...
         res = list(self.edit_distance_1(word))
         tmp = self.__known_generated(res)
@@ -256,7 +263,7 @@ class SpellChecker:
         """
         tmp_words = [ensure_unicode(w) for w in words]
         tmp = [w if self._case_sensitive else w.lower() for w in tmp_words]
-        return {w for w in tmp if w in self._word_frequency.dictionary and self._check_if_should_check(w)}
+        return {w for w in tmp if self._is_known(w) and self._check_if_should_check(w)}
 
     def __known_generated(self, words: list[str]) -> set[str]:
         """`known()` for strings generated from an already normalized word: skips decoding, NFC and lowercasing."""
@@ -278,7 +285,7 @@ class SpellChecker:
         """
         tmp_words = [ensure_unicode(w) for w in words]
         tmp = [w if self._case_sensitive else w.lower() for w in tmp_words if self._check_if_should_check(w)]
-        return {w for w in tmp if w not in self._word_frequency.dictionary}
+        return {w for w in tmp if not self._is_known(w)}
 
     def edit_distance_1(self, word: KeyT) -> set[str]:
         """Compute all strings one edit away from `word`, using only the letters in the corpus.
@@ -343,6 +350,33 @@ class SpellChecker:
         """
         nfkd_form = unicodedata.normalize("NFKD", ensure_unicode(input_str))
         return "".join([c for c in nfkd_form if not unicodedata.combining(c)])
+
+    def _split_elision(self, word: str) -> tuple[str, str] | None:
+        """Split a word such as "l'école" into an elided prefix found in the dictionary ("l'") and the rest.
+
+        The French dictionary stores elided words ("l'", "qu'", "jusqu'") on their own, while the default
+        tokenizer keeps them attached to the next word.
+
+        Args:
+            word (str): The normalized word to split
+
+        Returns:
+            tuple(str, str): The prefix and the rest of the word, or None if the word has no known elided prefix
+        """
+        idx = word.find("'")
+        if idx <= 0 or idx == len(word) - 1:
+            return None
+        prefix = word[: idx + 1]
+        if prefix not in self._word_frequency.dictionary:
+            return None
+        return prefix, word[idx + 1 :]
+
+    def _is_known(self, word: str) -> bool:
+        """Return True if the normalized word, or its elided prefix and the rest, are in the dictionary."""
+        if word in self._word_frequency.dictionary:
+            return True
+        elided = self._split_elision(word)
+        return elided is not None and elided[1] in self._word_frequency.dictionary
 
     def _check_if_should_check(self, word: str) -> bool:
         if len(word) == 1 and word in string.punctuation:

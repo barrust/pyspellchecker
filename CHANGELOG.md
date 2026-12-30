@@ -1,5 +1,10 @@
 # pyspellchecker
 
+## Unreleased
+
+* Fixes:
+  * French elided words such as `l'école`, `c'est` and `qu'il` are recognized, using the elided prefixes (`l'`, `qu'`) the French dictionary stores on their own; `correction("l'ecole")` returns `l'école`
+
 ## Version 0.9.2
 
 * Behavior changes:
