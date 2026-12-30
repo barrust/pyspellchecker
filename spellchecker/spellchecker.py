@@ -231,12 +231,12 @@ class SpellChecker:
 
         # get edit distance 1...
         res = list(self.edit_distance_1(word))
-        tmp = self.known(res)
+        tmp = self.__known_generated(res)
         if tmp:
             return tmp
         # if still not found, use the edit distance 1 to calc edit distance 2
         if self._distance == 2:
-            tmp = self.known(list(self.__edit_distance_alt(res)))
+            tmp = self.__known_generated(list(self.__edit_distance_alt(res)))
             if tmp:
                 return tmp
         return None
@@ -257,6 +257,16 @@ class SpellChecker:
         tmp_words = [ensure_unicode(w) for w in words]
         tmp = [w if self._case_sensitive else w.lower() for w in tmp_words]
         return {w for w in tmp if w in self._word_frequency.dictionary and self._check_if_should_check(w)}
+
+    def __known_generated(self, words: list[str]) -> set[str]:
+        """Return the `words` in the dictionary, like `known()`, for candidates generated during the search.
+
+        Note:
+            The candidates come from an input word that is already decoded, normalized and lowercased (if not
+            case sensitive), and from the dictionary's own letters, so they need none of that work again.
+        """
+        dictionary = self._word_frequency.dictionary
+        return {w for w in words if w in dictionary and self._check_if_should_check(w)}
 
     def unknown(self, words: typing.Iterable[KeyT]) -> set[str]:
         """Return the subset of `words` that do not appear in the dictionary.
@@ -285,6 +295,10 @@ class SpellChecker:
             set: The set of strings that are edit distance one from the provided word
         """
         tmp_word = ensure_unicode(word).lower() if not self._case_sensitive else ensure_unicode(word)
+        return self.__edits1(tmp_word)
+
+    def __edits1(self, tmp_word: str) -> set[str]:
+        """Strings one edit away from `tmp_word`, which is already normalized (and lowercased if needed)."""
         if self._check_if_should_check(tmp_word) is False:
             return {tmp_word}
         letters = self._word_frequency.letters
@@ -316,12 +330,12 @@ class SpellChecker:
         Returns:
             list: The known words that are one edit away from any of the provided words
         """
-        tmp_words = [ensure_unicode(w) for w in words]
-        tmp = [w if self._case_sensitive else w.lower() for w in tmp_words if self._check_if_should_check(w)]
-        # edit_distance_1 already returns normalized strings, so intersect them with the dictionary directly
-        # instead of passing each one through known(); only the few matches need the slower checks
+        # the words come from __edits1, so they are already decoded, normalized and lowercased (if needed)
+        tmp = [w for w in words if self._check_if_should_check(w)]
+        # __edits1 returns normalized strings, so intersect them with the dictionary directly instead of
+        # passing each one through known(); only the few matches need the slower checks
         dictionary = self._word_frequency.dictionary.keys()
-        return [e2 for e1 in tmp for e2 in self.edit_distance_1(e1) & dictionary if self._check_if_should_check(e2)]
+        return [e2 for e1 in tmp for e2 in self.__edits1(e1) & dictionary if self._check_if_should_check(e2)]
 
     def _remove_diacritics(self, input_str: KeyT) -> str:
         """Remove diacritics from the input string.
