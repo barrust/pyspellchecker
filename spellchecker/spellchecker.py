@@ -259,12 +259,7 @@ class SpellChecker:
         return {w for w in tmp if w in self._word_frequency.dictionary and self._check_if_should_check(w)}
 
     def __known_generated(self, words: list[str]) -> set[str]:
-        """Return the `words` in the dictionary, like `known()`, for candidates generated during the search.
-
-        Note:
-            The candidates come from an input word that is already decoded, normalized and lowercased (if not
-            case sensitive), and from the dictionary's own letters, so they need none of that work again.
-        """
+        """`known()` for strings generated from an already normalized word: skips decoding, NFC and lowercasing."""
         dictionary = self._word_frequency.dictionary
         return {w for w in words if w in dictionary and self._check_if_should_check(w)}
 
