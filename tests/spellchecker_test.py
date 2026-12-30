@@ -609,6 +609,29 @@ class TestSpellChecker(unittest.TestCase):
         res = spell.split_words("This isn't a good test, but it is a test!!!!")
         self.assertEqual(set(res), {"This", "isn't", "a", "good", "test", "but", "it", "is"})
 
+    def test_typographic_apostrophe(self):
+        """Words with a typographic apostrophe (U+2019) match the dictionary.
+
+        Text from a word processor or web page spells "don\u2019t" with
+        U+2019, while the dictionaries use an ASCII apostrophe.  It used
+        to split into "don" and "t" and be reported as unknown.
+        """
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_words(["don't", "isn't", "hello"])
+        self.assertEqual(spell.split_words("don\u2019t stop"), ["don't", "stop"])
+        self.assertEqual(spell.known(["don\u2019t"]), {"don't"})
+        self.assertEqual(spell.unknown(["don\u2019t", "isn\u2019t"]), set())
+        self.assertEqual(spell.correction("don\u2019t"), "don't")
+        self.assertTrue("don\u2019t" in spell)
+        self.assertEqual(spell["don\u2019t"], 1)
+
+        # A dictionary loaded with the typographic apostrophe is found
+        # by the ASCII spelling, and counts for both spellings are summed.
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_json({"don\u2019t": 3, "don't": 4})
+        self.assertEqual(spell.word_frequency.dictionary, {"don't": 7})
+        self.assertEqual(spell.known(["don't", "don\u2019t"]), {"don't"})
+
     def test_iter_spellchecker(self):
         """Test using the iterator on the SpellChecker"""
         here = os.path.dirname(__file__)

@@ -526,13 +526,17 @@ class WordFrequency:
         Args:
             data (dict): The dictionary to be loaded
         """
-        if not self._case_sensitive:
-            lowered = {key.lower(): val for key, val in data.items()}
-            if len(lowered) != len(data):  # sum the counts of words that differ only in case
-                lowered = Counter()
-                for key, val in data.items():
-                    lowered[key.lower()] += val
-            data = lowered
+        # Normalize typographic apostrophes as ensure_unicode() does for
+        # individual words, so a dictionary containing "don\u2019t" is
+        # found by known(["don't"]) and vice versa.  Words that differ
+        # only in case or apostrophe style have their counts summed.
+        normalized = {}
+        for key, val in data.items():
+            word = key.replace("\u2019", "'")
+            if not self._case_sensitive:
+                word = word.lower()
+            normalized[word] = normalized.get(word, 0) + val
+        data = normalized
         self._add_to_dictionary(data)
 
     def load_text_file(
