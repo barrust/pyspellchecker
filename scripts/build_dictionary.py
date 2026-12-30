@@ -811,7 +811,8 @@ def clean_basque(word_frequency, filepath_exclude, filepath_include):
         filepath_exclude (str):
         filepath_include (str):
     """
-    letters = set("abcdefghijklmnopqrstuvwxyzñ")
+    # hyphenated compounds such as "bat-batean" and "seme-alabak" are Basque words
+    letters = set("abcdefghijklmnopqrstuvwxyzñ-")
 
     # fix issues with words containing other characters
     invalid_chars = list()
@@ -833,13 +834,8 @@ def clean_basque(word_frequency, filepath_exclude, filepath_include):
 
     # TODO: other possible fixes?
 
-    # remove small numbers
-    small_frequency = list()
-    for key in word_frequency:
-        if word_frequency[key] <= MINIMUM_FREQUENCY:
-            small_frequency.append(key)
-    for misfit in small_frequency:
-        word_frequency.pop(misfit)
+    # NOTE: unlike the other languages, rare words are kept: Basque forms words with suffixes, so most
+    # words seen only a few times are real inflected forms (half of the dictionary appears only once)
 
     # remove flagged misspellings
     for line in load_include_exclude(filepath_exclude):
