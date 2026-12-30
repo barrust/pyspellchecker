@@ -61,6 +61,16 @@ class TestBuildDictionary(unittest.TestCase):
             words = build_dictionary.load_reference_words(path, set("abcdefghijklmnopqrstuvwxyz'"))
         self.assertEqual(words, ["zo'n", "a.u.b.", "'s-gravenhage"])
 
+    def test_basque_drops_tripled_letters(self):
+        """Basque never repeats a letter three times, so "shhh" and "erraaaza" are left out."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            include, exclude = os.path.join(tmpdir, "eu_include.txt"), os.path.join(tmpdir, "eu_exclude.txt")
+            for path in (include, exclude):
+                open(path, "w", encoding="utf-8").close()
+            words = {"etxea": 9, "bat-batean": 3, "shhh": 6, "erraaaza": 2, "berrriro": 1, "don't": 4}
+            cleaned = build_dictionary.clean_basque(dict(words), exclude, include)
+        self.assertEqual(cleaned, {"etxea": 9, "bat-batean": 3})
+
 
 if __name__ == "__main__":
     unittest.main()

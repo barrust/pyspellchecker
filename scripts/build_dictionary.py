@@ -30,6 +30,7 @@ import contextlib
 import gzip
 import json
 import os
+import re
 import string
 import unicodedata
 from collections import Counter
@@ -824,6 +825,12 @@ def clean_basque(word_frequency, filepath_exclude, filepath_include):
         if key.startswith("aa"):
             double_a.append(key)
     for misfit in double_a:
+        word_frequency.pop(misfit)
+
+    # remove words with the same letter three times in a row: Basque spelling never has them, so they are
+    # interjections and typos from the subtitles ("shhh", "mmm", "erraaaza")
+    tripled = [key for key in word_frequency if re.search(r"(.)\1\1", key)]
+    for misfit in tripled:
         word_frequency.pop(misfit)
 
     # TODO: other possible fixes?
