@@ -909,3 +909,40 @@ class TestSpellChecker(unittest.TestCase):
             wf.remove("man\u0303ana")
             self.assertNotIn("mañana", wf)
             self.assert_statistics_match_dictionary(wf)
+
+    def test_direct_dictionary_changes_are_normalized(self):
+        """Direct changes to word_frequency.dictionary are stored normalized, like words added through its methods."""
+        spell = SpellChecker(language=None)  # case insensitive
+        wf = spell.word_frequency
+        d = wf.dictionary
+        d["Paris"] = 5
+        d["cafe\u0301"] = 3  # decomposed é
+        d[b"caf\xc3\xa8"] = 2  # bytes are decoded
+        d.update({"Niño": 1, "nin\u0303o": 2})  # the same word twice: counts are summed
+        d.update(["Über", "u\u0308ber"])
+        d.update(Hello=4)
+        d.setdefault("Zürich", 6)
+        self.assertEqual(set(d), {"café", "cafè", "hello", "niño", "paris", "zürich", "über"})
+        self.assertEqual(spell.known(["Paris", "café", "NIÑO", "über"]), {"paris", "café", "niño", "über"})
+        # the stored keys are normalized; reads through word_frequency normalize the query
+        self.assertEqual((d["paris"], d["café"], d["niño"], d["über"]), (5, 3, 3, 2))
+        self.assertEqual((wf["PARIS"], wf["Cafe\u0301"]), (5, 3))
+        self.assertIn("ZÜRICH", wf)
+        self.assert_statistics_match_dictionary(wf)
+
+        del d["PARIS"]
+        self.assertEqual(d.pop("CAFÉ"), 3)
+        self.assertNotIn("paris", wf)
+        self.assertNotIn("café", wf)
+        self.assert_statistics_match_dictionary(wf)
+
+        # copies keep normalizing
+        copied = copy.deepcopy(spell)
+        copied.word_frequency.dictionary["Lyon"] = 1
+        self.assertIn("lyon", copied.word_frequency.dictionary.keys())
+
+        # case sensitive dictionaries keep the case
+        sensitive = SpellChecker(language=None, case_sensitive=True)
+        sensitive.word_frequency.dictionary["Paris"] = 5
+        self.assertEqual(list(sensitive.word_frequency.dictionary), ["Paris"])
+        self.assertNotIn("paris", sensitive.word_frequency)

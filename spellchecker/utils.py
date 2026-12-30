@@ -17,10 +17,11 @@ PathOrStr = Path | str
 
 
 class _VersionedCounter(Counter[str]):
-    """Count words, tracking mutations, including dictionary methods that bypass item dunders.
+    """Count words, tracking mutations and storing every key normalized.
 
-    `normalize()` is the one definition of how keys are stored: decoded, in Unicode NFC, and lowercased unless
-    case sensitive. WordFrequency normalizes everything it stores with it.
+    Keys are stored decoded, in Unicode NFC, and lowercased unless case sensitive: `normalize()` is the one
+    definition of that. Writes normalize their keys, including dictionary methods that bypass item dunders;
+    reads are plain dictionary lookups, since everything stored is already normalized.
     """
 
     _version = 0
@@ -47,36 +48,42 @@ class _VersionedCounter(Counter[str]):
             counts[self.normalize(key)] += value
         return counts
 
-    def __setitem__(self, key: str, value: int) -> None:
+    def __setitem__(self, key: KeyT, value: int) -> None:
         self._version += 1
-        super().__setitem__(key, value)
+        super().__setitem__(self.normalize(key), value)
 
-    def __delitem__(self, key: str) -> None:
+    def __delitem__(self, key: KeyT) -> None:
         self._version += 1
-        super().__delitem__(key)
+        super().__delitem__(self.normalize(key))
 
     def clear(self) -> None:
         self._version += 1
         super().clear()
 
-    def pop(self, key: str, *default: int | None) -> int | None:
+    def pop(self, key: KeyT, *default: int | None) -> int | None:
         self._version += 1
-        return super().pop(key, *default)
+        return super().pop(self.normalize(key), *default)
 
     def popitem(self) -> tuple[str, int]:
         self._version += 1
         return super().popitem()
 
-    def setdefault(self, key: str, default: int | None = None) -> int | None:
+    def setdefault(self, key: KeyT, default: int | None = None) -> int | None:
         self._version += 1
-        return super().setdefault(key, default)
+        return super().setdefault(self.normalize(key), default)
 
     def update(self, iterable: typing.Iterable[str] | typing.Mapping[str, int] | None = None, /, **kwds: int) -> None:
         self._version += 1
-        super().update(iterable, **kwds)
+        counts: Counter[str] = Counter()
+        if isinstance(iterable, typing.Mapping):
+            counts.update(self.normalize_counts(iterable))
+        elif iterable is not None:
+            counts.update(self.normalize(key) for key in iterable)
+        counts.update(self.normalize_counts(kwds))
+        super().update(counts)
 
     def _update_from_mapping(self, values: typing.Mapping[str, int]) -> None:
-        """Update counts while tracking the bulk operation just once."""
+        """Add counts whose keys are already normalized, tracking the bulk operation just once."""
         self._version += 1
         if not self:
             dict.update(self, values)

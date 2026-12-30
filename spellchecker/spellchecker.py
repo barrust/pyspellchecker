@@ -594,7 +594,7 @@ class WordFrequency:
             words (list): The list of words to remove
         """
         for word in words:
-            self._dictionary.pop(self._dictionary.normalize(word), None)
+            self._dictionary.pop(word, None)
         self._update_dictionary()
 
     def remove(self, word: KeyT) -> None:
