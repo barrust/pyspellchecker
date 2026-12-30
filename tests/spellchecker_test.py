@@ -397,6 +397,19 @@ class TestSpellChecker(unittest.TestCase):
 
         os.remove(new_filepath)
 
+    def test_import_export_encoding(self):
+        """test that export uses the requested encoding, gzipped or not"""
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_words(["meh", "naïve"])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for filename, gzipped in (("dictionary.json", False), ("dictionary.json.gz", True)):
+                with self.subTest(gzipped=gzipped):
+                    filepath = os.path.join(tmpdir, filename)
+                    spell.export(filepath, encoding="utf-16", gzipped=gzipped)
+                    sp = SpellChecker(language=None)
+                    sp.word_frequency.load_dictionary(filepath, encoding="utf-16")
+                    self.assertEqual(sp.known(["meh", "naïve"]), {"meh", "naïve"})
+
     def test_capitalization_when_case_sensitive_defaults_to_false(self):
         """test that capitalization doesn't affect in comparisons"""
         spell = SpellChecker(language=None)
