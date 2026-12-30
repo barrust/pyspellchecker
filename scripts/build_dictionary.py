@@ -67,13 +67,20 @@ def load_include_exclude(filename, encoding="utf-8"):
 
 
 def export_word_frequency(filepath, word_frequency):
-    """Export a word frequency as a json object.
+    """Export a word frequency as a json object, encoded as UTF-8.
 
     Args:
         filepath (str):
         word_frequency (Counter):
+    Note:
+        Words containing U+FFFD (the replacement character) were damaged by a bad decode
+        upstream; they can never match real text, so they are left out.
     """
-    with open(filepath, "w") as f:
+    damaged = sorted(word for word in word_frequency if "�" in word)
+    if damaged:
+        print(f"Leaving out {len(damaged)} words containing U+FFFD: {damaged}")
+        word_frequency = {word: count for word, count in word_frequency.items() if "�" not in word}
+    with open(filepath, "w", encoding="utf-8") as f:
         json.dump(word_frequency, f, indent="", sort_keys=True, ensure_ascii=False)
 
 
@@ -143,7 +150,7 @@ def export_misfit_words(misfit_filepath, word_freq_filepath, word_frequency):
     misfitted_words = source_words.difference(final_words)
     misfitted_words = sorted(list(misfitted_words))
 
-    with open(misfit_filepath, "w+") as file:
+    with open(misfit_filepath, "w+", encoding="utf-8") as file:
         for word in misfitted_words:
             file.write(word)
             file.write("\n")
@@ -1174,7 +1181,7 @@ if __name__ == "__main__":
 
     # create include and exclude files before cleaning
     for filepath in (include_filepath, exclude_filepath):
-        with open(filepath, "a+"):
+        with open(filepath, "a+", encoding="utf-8"):
             pass
 
     # clean up the dictionary
