@@ -641,7 +641,7 @@ def clean_portuguese(word_frequency, filepath_exclude, filepath_include, filepat
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
-    with load_file(filepath_dictionary, encoding="latin-1") as fobj:
+    with load_file(filepath_dictionary) as fobj:
         dictionary_words = []
         for line in fobj:
             if line[0].lower() in letters:
