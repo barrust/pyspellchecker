@@ -191,6 +191,10 @@ class SpellChecker:
 
         Returns:
             str: The most likely candidate or None if no correction is present
+
+        Note:
+            Words are returned normalized: in Unicode NFC (a decomposed "é" matches the composed one), and
+            lowercased unless `case_sensitive` is set.
         """
         word = ensure_unicode(word)
         candidates = self.candidates(word)
@@ -213,6 +217,10 @@ class SpellChecker:
 
         Returns:
             set: The set of words that are possible candidates or None if there are no candidates
+
+        Note:
+            Words are returned normalized: in Unicode NFC (a decomposed "é" matches the composed one), and
+            lowercased unless `case_sensitive` is set.
         """
         word = ensure_unicode(word)
         if self.known([word]):  # short-cut if word is correct already
@@ -241,6 +249,10 @@ class SpellChecker:
 
         Returns:
             set: The set of those words from the input that are in the corpus
+
+        Note:
+            Words are returned normalized: in Unicode NFC (a decomposed "é" matches the composed one), and
+            lowercased unless `case_sensitive` is set.
         """
         tmp_words = [ensure_unicode(w) for w in words]
         tmp = [w if self._case_sensitive else w.lower() for w in tmp_words]
@@ -254,6 +266,10 @@ class SpellChecker:
 
         Returns:
             set: The set of those words from the input that are not in the corpus
+
+        Note:
+            Words are returned normalized: in Unicode NFC (a decomposed "é" matches the composed one), and
+            lowercased unless `case_sensitive` is set.
         """
         tmp_words = [ensure_unicode(w) for w in words]
         tmp = [w if self._case_sensitive else w.lower() for w in tmp_words if self._check_if_should_check(w)]
@@ -363,6 +379,7 @@ class WordFrequency:
         case_sensitive: bool = False,
     ) -> None:
         self._dictionary = _VersionedCounter()
+        self._dictionary._lowercase = not case_sensitive  # every key is stored normalized (see _VersionedCounter)
         self._total_words = 0
         self._unique_words = 0
         self._letters: set[str] = set()
@@ -376,15 +393,11 @@ class WordFrequency:
 
     def __contains__(self, key: KeyT) -> bool:
         """Return True if the word is in the dictionary."""
-        key = ensure_unicode(key)
-        key = key if self._case_sensitive else key.lower()
-        return key in self._dictionary
+        return self._dictionary.normalize(key) in self._dictionary
 
     def __getitem__(self, key: KeyT) -> int:
         """Return the number of times the word appears in the dictionary."""
-        key = ensure_unicode(key)
-        key = key if self._case_sensitive else key.lower()
-        return self._dictionary[key]
+        return self._dictionary[self._dictionary.normalize(key)]
 
     def __iter__(self) -> typing.Generator[str, None, None]:
         """Iterate over the words in the dictionary."""
@@ -400,8 +413,7 @@ class WordFrequency:
         Returns:
             int | None: Returns the number of instances of key, or None if not in the dictionary
         """
-        key = ensure_unicode(key)
-        key = key if self._case_sensitive else key.lower()
+        key = self._dictionary.normalize(key)
         if key not in self._dictionary:
             return default
         value = self._dictionary.pop(key)
@@ -526,14 +538,7 @@ class WordFrequency:
         Args:
             data (dict): The dictionary to be loaded
         """
-        if not self._case_sensitive:
-            lowered = {key.lower(): val for key, val in data.items()}
-            if len(lowered) != len(data):  # sum the counts of words that differ only in case
-                lowered = Counter()
-                for key, val in data.items():
-                    lowered[key.lower()] += val
-            data = lowered
-        self._add_to_dictionary(data)
+        self._add_to_dictionary(self._dictionary.normalize_counts(data))
 
     def load_text_file(
         self,
@@ -563,12 +568,7 @@ class WordFrequency:
             tokenizer (function): The function to use to tokenize a string
         """
         text = ensure_unicode(text)
-        if tokenizer:
-            words = [x if self._case_sensitive else x.lower() for x in tokenizer(text)]
-        else:
-            words = list(self.tokenize(text))
-
-        self._add_to_dictionary(Counter(words))
+        self.load_json(Counter(tokenizer(text) if tokenizer else self._tokenizer(text)))
 
     def load_words(self, words: typing.Iterable[KeyT]) -> None:
         """Load a list of words from which to generate a word frequency list.
@@ -576,8 +576,7 @@ class WordFrequency:
         Args:
             words (list): The list of words to be loaded
         """
-        words = [ensure_unicode(w) for w in words]
-        self._add_to_dictionary(Counter([word if self._case_sensitive else word.lower() for word in words]))
+        self.load_json(Counter(words))
 
     def add(self, word: KeyT, val: int = 1) -> None:
         """Add a word to the word frequency list.
@@ -586,8 +585,7 @@ class WordFrequency:
             word (str): The word to add
             val (int): The number of times to insert the word
         """
-        word = ensure_unicode(word)
-        self.load_json({word if self._case_sensitive else word.lower(): val})
+        self.load_json({word: val})
 
     def remove_words(self, words: typing.Iterable[KeyT]) -> None:
         """Remove a list of words from the word frequency list.
@@ -595,9 +593,8 @@ class WordFrequency:
         Args:
             words (list): The list of words to remove
         """
-        words = [ensure_unicode(w) for w in words]
         for word in words:
-            self._dictionary.pop(word if self._case_sensitive else word.lower(), None)
+            self._dictionary.pop(self._dictionary.normalize(word), None)
         self._update_dictionary()
 
     def remove(self, word: KeyT) -> None:

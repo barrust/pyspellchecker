@@ -5,6 +5,7 @@ import functools
 import gzip
 import re
 import typing
+import unicodedata
 import warnings
 from collections import Counter
 from pathlib import Path
@@ -16,12 +17,35 @@ PathOrStr = Path | str
 
 
 class _VersionedCounter(Counter[str]):
-    """Track mutations, including dictionary methods that bypass item dunders."""
+    """Count words, tracking mutations, including dictionary methods that bypass item dunders.
+
+    `normalize()` is the one definition of how keys are stored: decoded, in Unicode NFC, and lowercased unless
+    case sensitive. WordFrequency normalizes everything it stores with it.
+    """
 
     _version = 0
+    _lowercase = False  # set by WordFrequency when it is not case sensitive
 
-    def __reduce__(self) -> tuple[type["_VersionedCounter"], tuple[dict[str, int]], dict[str, int]]:
-        return type(self), (dict(self),), {"_version": self._version}
+    def __reduce__(self) -> tuple[type["_VersionedCounter"], tuple[dict[str, int]], dict[str, typing.Any]]:
+        return type(self), (dict(self),), {"_version": self._version, "_lowercase": self._lowercase}
+
+    def normalize(self, key: KeyT) -> str:
+        """Return `key` as it is stored: decoded, in Unicode NFC, and lowercased unless case sensitive."""
+        key = ensure_unicode(key)
+        return key.lower() if self._lowercase else key
+
+    def normalize_counts(self, data: typing.Mapping[KeyT, int]) -> typing.Mapping[str, int]:
+        """Return `data` with its keys normalized; counts of keys that normalize to the same word are summed."""
+        if all(isinstance(key, str) for key in data):
+            # one check for all keys ("\n" can't combine with a neighbouring character): usually nothing to do
+            joined = "\n".join(data)
+            nfc = joined.isascii() or unicodedata.is_normalized("NFC", joined)
+            if nfc and (not self._lowercase or joined == joined.lower()):
+                return data  # type: ignore[return-value]
+        counts: Counter[str] = Counter()
+        for key, value in data.items():
+            counts[self.normalize(key)] += value
+        return counts
 
     def __setitem__(self, key: str, value: int) -> None:
         self._version += 1
@@ -114,7 +138,7 @@ def deprecated(message: str = "") -> typing.Callable:
 
 
 def ensure_unicode(value: KeyT, encoding: str = "utf-8") -> str:
-    """Decode bytes into a string; strings are returned unchanged.
+    """Decode bytes into a string and normalize it to Unicode NFC, like the built-in dictionaries.
 
     Args:
         value (str): The input string (possibly bytes)
@@ -124,10 +148,13 @@ def ensure_unicode(value: KeyT, encoding: str = "utf-8") -> str:
         str: The encoded string
     """
     if isinstance(value, bytes):
-        return value.decode(encoding)
+        value = value.decode(encoding)
     elif isinstance(value, list):
         raise TypeError(f"The provided value {value} is not of type str or bytes")
-    return value
+    # the built-in dictionaries are NFC; decomposed input ("e\u0301" for "é") must match them
+    if value.isascii() or unicodedata.is_normalized("NFC", value):
+        return value
+    return unicodedata.normalize("NFC", value)
 
 
 @contextlib.contextmanager
