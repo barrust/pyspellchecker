@@ -3,6 +3,7 @@
 import contextlib
 import functools
 import gzip
+import io
 import re
 import typing
 import warnings
@@ -147,12 +148,13 @@ def __gzip_read(filename: PathOrStr, mode: str = "rb", encoding: str = "UTF-8") 
 
 
 @contextlib.contextmanager
-def load_file(filename: PathOrStr, encoding: str) -> typing.Generator[KeyT, None, None]:
+def load_file(filename: PathOrStr, encoding: str, *, detect_gzip: bool = False) -> typing.Generator[KeyT, None, None]:
     """Read all the data from a gzip or text file.
 
     Args:
         filename (str): The filename to open
         encoding (str): The file encoding to use
+        detect_gzip (bool): Also check for a gzip header when the filename does not end in .gz
 
     Yields:
         str: The string data from the file read
@@ -163,6 +165,14 @@ def load_file(filename: PathOrStr, encoding: str) -> typing.Generator[KeyT, None
     if filename[-3:].lower() == ".gz":
         with __gzip_read(filename, mode="rt", encoding=encoding) as data:
             yield data
+    elif detect_gzip:
+        with open(filename, "rb") as raw:
+            if raw.peek(2).startswith(b"\x1f\x8b"):
+                with gzip.open(raw, "rt", encoding=encoding) as fobj:
+                    yield fobj.read()
+            else:
+                with io.TextIOWrapper(raw, encoding=encoding) as fobj:
+                    yield fobj.read()
     else:
         with open(filename, encoding=encoding) as fobj:
             yield fobj.read()

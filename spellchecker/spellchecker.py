@@ -515,7 +515,7 @@ class WordFrequency:
             filename (str): The filepath to the json (optionally gzipped) file to be loaded
             encoding (str): The encoding of the dictionary
         """
-        with load_file(filename, encoding) as data:
+        with load_file(filename, encoding, detect_gzip=True) as data:
             # Lowercase the parsed words, not the JSON text: export() writes non-ASCII letters as \uXXXX escapes,
             # which lowercasing the text leaves unchanged, and load_json() also sums words that differ only in case
             self.load_json(json.loads(data))
