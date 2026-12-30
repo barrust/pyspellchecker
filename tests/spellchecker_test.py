@@ -651,6 +651,25 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.word_frequency.total_words, 0)
         self.assertEqual(spell.word_frequency.letters, set())
 
+    def test_words_longer_than_dictionary(self):
+        """Words too long to match are unknown and have no correction."""
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_words(["cat", "dog"])
+
+        self.assertEqual(spell.candidates("cta"), {"cat"})
+        self.assertEqual(spell.candidates("catxx"), {"cat"})
+        self.assertIsNone(spell.candidates("elephant"))
+        self.assertIsNone(spell.correction("elephant"))
+        self.assertEqual(spell.known(["elephant"]), set())
+        self.assertEqual(spell.unknown(["elephant", "cat", "-", "1213"]), {"elephant"})
+
+        spell.distance = 1
+        self.assertIsNone(spell.candidates("catxx"))
+
+        empty = SpellChecker(language=None)
+        self.assertIsNone(empty.candidates("hello"))
+        self.assertEqual(empty.unknown(["hello"]), {"hello"})
+
     def test_candidates_edit_distance_two_matches_definition(self):
         """Test distance-2 candidates equal the known words among all strings two edits away"""
         spell = SpellChecker()
