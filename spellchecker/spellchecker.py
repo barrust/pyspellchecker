@@ -219,6 +219,9 @@ class SpellChecker:
         if not self._check_if_should_check(word):
             return {word}
 
+        if len(word) > self._word_frequency.longest_word_length + self._distance:
+            return None
+
         # get edit distance 1...
         res = list(self.edit_distance_1(word))
         tmp = self.known(res)
@@ -268,6 +271,8 @@ class SpellChecker:
         """
         tmp_word = ensure_unicode(word).lower() if not self._case_sensitive else ensure_unicode(word)
         if self._check_if_should_check(tmp_word) is False:
+            return {tmp_word}
+        if len(tmp_word) > self._word_frequency.longest_word_length + 3:
             return {tmp_word}
         letters = self._word_frequency.letters
         splits = [(tmp_word[:i], tmp_word[i:]) for i in range(len(tmp_word) + 1)]
@@ -319,8 +324,6 @@ class SpellChecker:
 
     def _check_if_should_check(self, word: str) -> bool:
         if len(word) == 1 and word in string.punctuation:
-            return False
-        if len(word) > self._word_frequency.longest_word_length + 3:  # allow removal of up to 2 letters
             return False
         # these words pass the float(word) check so this will bypass that issue (#125)
         if word.lower() in ("nan", "inf", "infinity"):
