@@ -84,6 +84,26 @@ class TestBuildDictionary(unittest.TestCase):
         expected = {"l'école": 3, "aujourd'hui": 900, "est": 200, "école": build_dictionary.MINIMUM_FREQUENCY}
         self.assertEqual(words, expected)
 
+    def test_french_reference_words(self):
+        """French reference words: hyphenated words keep their counts, forms no tokenizer produces are left out,
+        and the exclude list also removes reference words."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {}
+            for name, text in (
+                ("exclude", "man's\n"),
+                ("include", ""),
+                ("reference", "peut-être\ndemi-\nav.\nl'\nman's\nheure\n"),
+                ("elisions", ""),
+            ):
+                paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                with open(paths[name], "w", encoding="utf-8") as fobj:
+                    fobj.write(text)
+            counts = {"peut-être": 500, "heure": 400}
+            words = build_dictionary.clean_french(
+                counts, paths["exclude"], paths["include"], paths["reference"], paths["elisions"]
+            )
+        self.assertEqual(words, {"peut-être": 500, "heure": 400})
+
     def test_french_elision_candidates(self):
         """An elided word is a reference prefix and a reference word that starts with a vowel or an h."""
         reference = {"l'", "j'", "qu'", "école", "des", "homme", "aujourd'hui"}

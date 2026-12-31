@@ -590,8 +590,9 @@ def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_di
         word_frequency.pop(word)
 
     for word in dictionary_words:
-        # elided prefixes such as "l'" on their own: the tokenizer keeps them attached ("l'école")
-        if word not in word_frequency and not word.endswith("'"):
+        # forms the tokenizer never produces as written: elided prefixes ("l'"), word prefixes ("demi-") and
+        # abbreviations ("av."); it keeps "l'école" in one piece, splits at hyphens and drops a trailing "."
+        if word not in word_frequency and not word.endswith(("'", "-")) and "." not in word:
             word_frequency[word] = MINIMUM_FREQUENCY
 
     # remove flagged words, after the reference words are added so it can remove those too ("man's")
