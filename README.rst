@@ -202,3 +202,4 @@ Credits
 
 * `Peter Norvig <https://norvig.com/spell-correct.html>`__ blog post on setting up a simple spell checking algorithm
 * P Lison and J Tiedemann, 2016, OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles. In Proceedings of the 10th International Conference on Language Resources and Evaluation (LREC 2016)
+* The French elided words (``l'école``, ``c'est``) were checked against the `French Hunspell dictionary by Grammalecte <https://grammalecte.net/>`__ (MPL 2.0), as shipped by `LibreOffice <https://github.com/LibreOffice/dictionaries/tree/master/fr_FR>`__; see ``scripts/extract_french_elisions.py``
