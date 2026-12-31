@@ -918,6 +918,9 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.correction("qu'il"), "qu'il")
         self.assertNotIn("l'", spell)  # an elided prefix is not a word on its own
         self.assertEqual(spell.unknown(["j'était"]), {"j'était"})  # it is j'étais
+        # abbreviations and word prefixes are never produced by the tokenizer, nor suggested
+        self.assertNotIn("av.", spell)
+        self.assertNotEqual(spell.correction("pseudoo"), "pseudo-")
 
     def test_dutch_possessives(self):
         """The Dutch dictionary has no possessives such as "alex'", which no tokenizer produces"""
