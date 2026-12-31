@@ -115,7 +115,15 @@ def deprecated(message: str = "") -> typing.Callable:
 
 
 def ensure_unicode(value: KeyT, encoding: str = "utf-8") -> str:
-    """Decode bytes into a string; strings are returned unchanged.
+    """Decode bytes into a string and normalize apostrophes.
+
+    Text copied from a word processor or a web page commonly uses the
+    typographic apostrophe (U+2019) in words such as "don\u2019t", while
+    the dictionaries spell them with an ASCII apostrophe ("don't").
+    Normalizing it here, where every word and text enters the library,
+    keeps split_words(), known(), correction() and the word-frequency
+    loaders in agreement; without it the tokenizer split "don\u2019t"
+    into "don" and "t" and the word was reported as unknown.
 
     Args:
         value (str): The input string (possibly bytes)
@@ -125,10 +133,10 @@ def ensure_unicode(value: KeyT, encoding: str = "utf-8") -> str:
         str: The encoded string
     """
     if isinstance(value, bytes):
-        return value.decode(encoding)
+        value = value.decode(encoding)
     elif isinstance(value, list):
         raise TypeError(f"The provided value {value} is not of type str or bytes")
-    return value
+    return value.replace("\u2019", "'")
 
 
 @contextlib.contextmanager
