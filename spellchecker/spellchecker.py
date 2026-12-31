@@ -358,7 +358,8 @@ class SpellChecker:
         except ValueError:
             pass
 
-        return True
+        # a word has a letter; symbols and tokens like "😊" or "12:30" are checked only if in the dictionary
+        return word.isalpha() or any(c.isalpha() for c in word) or word in self._word_frequency
 
 
 class WordFrequency:
