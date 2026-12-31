@@ -1,5 +1,9 @@
 # pyspellchecker
 
+## Unreleased
+
+* Dutch dictionary: remove 450 possessives of names such as `alex'`; no tokenizer produces a word ending in an apostrophe (`Alex' boek` gives `Alex`, which is in the dictionary), so they could never match, and the search suggested them as corrections (`jesus` gave `jesus'`)
+
 ## Version 0.9.2
 
 * Behavior changes:
