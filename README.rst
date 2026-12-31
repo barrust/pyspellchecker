@@ -202,3 +202,4 @@ Credits
 
 * `Peter Norvig <https://norvig.com/spell-correct.html>`__ blog post on setting up a simple spell checking algorithm
 * P Lison and J Tiedemann, 2016, OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles. In Proceedings of the 10th International Conference on Language Resources and Evaluation (LREC 2016)
+* The reference word lists used to clean the dictionaries are the Debian / Ubuntu word list packages, from `Levidrome List <https://www.levidromelist.com/levidrome-list/dictionary>`__; each keeps its own license, see ``scripts/data/levidromelist-dicts/README.md``
