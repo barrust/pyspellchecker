@@ -323,8 +323,8 @@ class SpellChecker:
         except ValueError:
             pass
 
-        # punctuation and symbols such as "—", "..." or "😊" are not words, unless they were added to the dictionary
-        return word.isalnum() or any(c.isalnum() for c in word) or word in self._word_frequency
+        # a word has a letter; symbols and tokens like "😊" or "12:30" are checked only if in the dictionary
+        return word.isalpha() or any(c.isalpha() for c in word) or word in self._word_frequency
 
 
 class WordFrequency:

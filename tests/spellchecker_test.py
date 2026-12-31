@@ -644,7 +644,7 @@ class TestSpellChecker(unittest.TestCase):
     def test_punctuation_and_symbols_not_checked(self):
         """Test that punctuation and symbols are left as they are"""
         spell = SpellChecker()
-        for word in ["-", "—", "“", "…", "€", "😊", "...", "--", "?!", ""]:
+        for word in ["-", "—", "“", "…", "€", "😊", "...", "--", "?!", "", "#1", "12:30", "1,000", "3/4"]:
             with self.subTest(word=word):
                 self.assertEqual(spell.unknown([word]), set())
                 self.assertEqual(spell.candidates(word), {word})
