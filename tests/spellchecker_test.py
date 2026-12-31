@@ -884,3 +884,93 @@ class TestSpellChecker(unittest.TestCase):
         # show that the diacritics are preferred over larger word frequency
         # both are valid corrections with edit distance 1
         self.assertLess(spell.word_frequency["émission"], spell.word_frequency["mission"])
+
+    def test_nfd_unicode_lookup_and_correction(self):
+        """Test that NFD-decomposed words match NFC entries in built-in dictionaries."""
+        cases = [
+            ("fr", "à", "a\u0300"),
+            ("fr", "déjà", "de\u0301ja\u0300"),
+            ("es", "mañana", "man\u0303ana"),
+            ("de", "schön", "scho\u0308n"),
+            ("de", "für", "fu\u0308r"),
+        ]
+        for lang, nfc, nfd in cases:
+            spell = SpellChecker(language=lang)
+            self.assertIn(nfd, spell)
+            self.assertEqual(spell[nfd], spell[nfc])
+            self.assertEqual(spell.word_usage_frequency(nfd), spell.word_usage_frequency(nfc))
+            self.assertEqual(spell.known([nfd]), {nfc})
+            self.assertEqual(spell.unknown([nfd]), set())
+            self.assertEqual(spell.candidates(nfd), {nfc})
+            self.assertEqual(spell.correction(nfd), nfc)
+            self.assertEqual(spell.correction(nfd.encode("utf-8")), nfc)
+
+        es = SpellChecker(language="es")
+        self.assertEqual(es.split_words("man\u0303ana de\u0301ja\u0300 vu"), ["mañana", "déjà", "vu"])
+        self.assertEqual(es.correction("man\u0303na"), "mañana")
+
+        fr = SpellChecker(language="fr")
+        self.assertEqual(fr.correction("E\u0301mission"), "Émission")
+
+    def test_nfd_unicode_word_frequency_mutations(self):
+        """Test that WordFrequency normalizes NFD input on load, tokenize, pop, and remove."""
+        for case_sensitive in (False, True):
+            spell = SpellChecker(language=None, case_sensitive=case_sensitive)
+            wf = spell.word_frequency
+            wf.load_json({"café": 3, "cafe\u0301": 5})
+            self.assertEqual(wf["café"], 8)
+            self.assertEqual(wf["cafe\u0301"], 8)
+            self.assertEqual(wf.unique_words, 1)
+            self.assertEqual(wf.total_words, 8)
+            self.assertNotIn("\u0301", wf.letters)
+            self.assert_statistics_match_dictionary(wf)
+
+            wf.load_text("man\u0303ana")
+            self.assertEqual(wf["mañana"], 1)
+            wf.load_words(["nin\u0303o"])
+            self.assertEqual(wf["niño"], 1)
+            wf.add("u\u0308ber", 2)
+            self.assertEqual(wf["über"], 2)
+            self.assertEqual(list(wf.tokenize("cafe\u0301")), ["café"])
+            self.assertEqual(wf.pop("cafe\u0301"), 8)
+            self.assertNotIn("café", wf)
+            wf.remove("man\u0303ana")
+            self.assertNotIn("mañana", wf)
+            self.assert_statistics_match_dictionary(wf)
+
+    def test_direct_dictionary_changes_are_normalized(self):
+        """Direct changes to word_frequency.dictionary are stored normalized, like words added through its methods."""
+        spell = SpellChecker(language=None)  # case insensitive
+        wf = spell.word_frequency
+        d = wf.dictionary
+        d["Paris"] = 5
+        d["cafe\u0301"] = 3  # decomposed é
+        d[b"caf\xc3\xa8"] = 2  # bytes are decoded
+        d.update({"Niño": 1, "nin\u0303o": 2})  # the same word twice: counts are summed
+        d.update(["Über", "u\u0308ber"])
+        d.update(Hello=4)
+        d.setdefault("Zürich", 6)
+        self.assertEqual(set(d), {"café", "cafè", "hello", "niño", "paris", "zürich", "über"})
+        self.assertEqual(spell.known(["Paris", "café", "NIÑO", "über"]), {"paris", "café", "niño", "über"})
+        # the stored keys are normalized; reads through word_frequency normalize the query
+        self.assertEqual((d["paris"], d["café"], d["niño"], d["über"]), (5, 3, 3, 2))
+        self.assertEqual((wf["PARIS"], wf["Cafe\u0301"]), (5, 3))
+        self.assertIn("ZÜRICH", wf)
+        self.assert_statistics_match_dictionary(wf)
+
+        del d["PARIS"]
+        self.assertEqual(d.pop("CAFÉ"), 3)
+        self.assertNotIn("paris", wf)
+        self.assertNotIn("café", wf)
+        self.assert_statistics_match_dictionary(wf)
+
+        # copies keep normalizing
+        copied = copy.deepcopy(spell)
+        copied.word_frequency.dictionary["Lyon"] = 1
+        self.assertIn("lyon", copied.word_frequency.dictionary.keys())
+
+        # case sensitive dictionaries keep the case
+        sensitive = SpellChecker(language=None, case_sensitive=True)
+        sensitive.word_frequency.dictionary["Paris"] = 5
+        self.assertEqual(list(sensitive.word_frequency.dictionary), ["Paris"])
+        self.assertNotIn("paris", sensitive.word_frequency)

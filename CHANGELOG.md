@@ -4,6 +4,9 @@
 
 * Add Python 3.15 support
 * Fix: `SpellChecker.export()` uses the requested encoding when writing a gzipped file
+* Fix: words in decomposed Unicode (NFD, common on macOS and in PDFs) match the built-in dictionaries: input is normalized to NFC, and returned words are NFC
+* Performance: corrections are about twice as fast (the candidate search no longer re-decodes the strings it generates)
+* Direct changes to `word_frequency.dictionary` are lowercased (unless `case_sensitive`) and normalized like words added through its methods
 * Lint with `ruff check` in CI, including Google-style docstring rules
 * Documentation fixes: complete language list, `word_usage_frequency` in the README, corrected quickstart examples
 * Performance: distance-2 corrections are about twice as fast
