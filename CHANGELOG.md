@@ -1,26 +1,36 @@
 # pyspellchecker
 
-## Unreleased
+## Version 0.9.2
 
-* Add Python 3.15 support
-* Fix: `SpellChecker.export()` uses the requested encoding when writing a gzipped file
-* Fix: words in decomposed Unicode (NFD, common on macOS and in PDFs) match the built-in dictionaries: input is normalized to NFC, and returned words are NFC
-* Performance: corrections are about twice as fast (the candidate search no longer re-decodes the strings it generates)
-* Direct changes to `word_frequency.dictionary` are lowercased (unless `case_sensitive`) and normalized like words added through its methods
-* Lint with `ruff check` in CI, including Google-style docstring rules
-* Documentation fixes: complete language list, `word_usage_frequency` in the README, corrected quickstart examples
-* Fix: Leave punctuation, symbols and other tokens without a letter, such as `—`, `😊`, `12:30` and `#1`, as they are instead of correcting them to a word
-* Performance: distance-2 corrections are about twice as fast
-* Performance: loading several language dictionaries is about twice as fast
-* Refresh word-frequency statistics after direct mutations to the dictionary
-* Basque dictionary: remove five words damaged by a bad decode (`andere�oa` and similar); the correctly spelled words were already present
-* Basque dictionary: rebuilt by the build script, which now keeps rare words and hyphenated compounds; removes about 600 entries that are not Basque words (English contractions such as `don't`, foreign names, punctuation, and words with control characters from bad decodes)
-* Dictionary build script: always writes UTF-8 (it used the platform's default encoding) and leaves out damaged words; the Portuguese source word list is now UTF-8 like the others
-* Basque dictionary: remove 45 interjections and typos with a letter repeated three times (`shhh`, `erraaaza`) and two run-together phrases
-* Dutch dictionary: remove 1,840 multi-word phrases such as `'s avonds`, which could never match a word
-* Italian and French dictionaries: remove fragments of country names (`(stati`, `usa)`); `d’ivoire` is now `d'ivoire`
-* Persian dictionary: `مشبهñبه` (a stray Latin letter) is now `مشبه‌به`
-* Tests check that every built-in dictionary is UTF-8 and NFC, with no damaged words, phrases or fragments
+* Behavior changes:
+  * Words in decomposed Unicode (NFD, common on macOS and in PDFs) match the built-in dictionaries: input is normalized to NFC, and returned words are NFC; see [PR 226](https://github.com/barrust/pyspellchecker/pull/226); thanks [@deadmigisnow](https://github.com/deadmigisnow) for the report and tests in [PR 221](https://github.com/barrust/pyspellchecker/pull/221)
+  * Punctuation, symbols and other tokens without a letter, such as `—`, `😊`, `12:30` and `#1`, are left as they are instead of being corrected to a word; see [PR 217](https://github.com/barrust/pyspellchecker/pull/217); thanks [@tm-droid](https://github.com/tm-droid)
+  * Direct changes to `word_frequency.dictionary` are lowercased (unless `case_sensitive`) and normalized like words added through its methods; see [PR 226](https://github.com/barrust/pyspellchecker/pull/226)
+* Fixes:
+  * `SpellChecker.export()` uses the requested encoding when writing a gzipped file; see [PR 219](https://github.com/barrust/pyspellchecker/pull/219); thanks [@ahad-hossin](https://github.com/ahad-hossin)
+  * `load_dictionary()` and `SpellChecker(local_dictionary=...)` read gzipped exports whatever the filename; see [PR 227](https://github.com/barrust/pyspellchecker/pull/227); thanks [@Martillus](https://github.com/Martillus)
+  * `load_dictionary()` lowercases capitalized non-ASCII words when not case sensitive; see [PR 214](https://github.com/barrust/pyspellchecker/pull/214); thanks [@codemaster844](https://github.com/codemaster844)
+  * `WordFrequency.pop()` updates the word statistics; see [PR 215](https://github.com/barrust/pyspellchecker/pull/215); thanks [@codemaster844](https://github.com/codemaster844)
+  * Word statistics are refreshed after direct changes to the dictionary; see [PR 218](https://github.com/barrust/pyspellchecker/pull/218)
+  * Accented corrections are preferred the same way regardless of the input's case (`Emission` → `émission`); see [PR 216](https://github.com/barrust/pyspellchecker/pull/216); thanks [@leo-chen-ai](https://github.com/leo-chen-ai)
+  * The `distance` setter ignores booleans, non-integer floats and infinite values; see [PR 222](https://github.com/barrust/pyspellchecker/pull/222); thanks [@deadmigisnow](https://github.com/deadmigisnow)
+* Performance:
+  * Corrections are about twice as fast (the candidate search no longer re-decodes the strings it generates); see [PR 226](https://github.com/barrust/pyspellchecker/pull/226)
+  * Distance-2 corrections are about twice as fast; see [PR 211](https://github.com/barrust/pyspellchecker/pull/211)
+  * Loading several language dictionaries is about twice as fast; see [PR 211](https://github.com/barrust/pyspellchecker/pull/211)
+* Dictionaries:
+  * Basque dictionary: remove five words damaged by a bad decode (`andere�oa` and similar); the correctly spelled words were already present
+  * Basque dictionary: rebuilt by the build script, which now keeps rare words and hyphenated compounds; removes about 600 entries that are not Basque words (English contractions such as `don't`, foreign names, punctuation, and words with control characters from bad decodes)
+  * Basque dictionary: remove 45 interjections and typos with a letter repeated three times (`shhh`, `erraaaza`) and two run-together phrases
+  * Dutch dictionary: remove 1,840 multi-word phrases such as `'s avonds`, which could never match a word
+  * Italian and French dictionaries: remove fragments of country names (`(stati`, `usa)`); `d’ivoire` is now `d'ivoire`
+  * Persian dictionary: `مشبهñبه` (a stray Latin letter) is now `مشبه‌به`
+  * The build script always writes UTF-8 (it used the platform's default encoding) and leaves out damaged words; the Portuguese source word list is now UTF-8 like the others; see [PR 224](https://github.com/barrust/pyspellchecker/pull/224)
+  * Tests check that every built-in dictionary is UTF-8 and NFC, with no damaged words, phrases or fragments
+* Tooling:
+  * Add Python 3.15 support; see [PR 210](https://github.com/barrust/pyspellchecker/pull/210)
+  * Lint with `ruff check` in CI, including Google-style docstring rules
+  * Documentation fixes: complete language list, `word_usage_frequency` in the README, corrected quickstart examples
 
 ## Version 0.9.1 
 
