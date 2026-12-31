@@ -203,9 +203,11 @@ class SpellChecker:
         # Prefer exact matches with incorrect diacritics
         word_no_accents = self._remove_diacritics(word if self._case_sensitive else word.lower())
         diacritics_candidates = [c for c in candidates if self._remove_diacritics(c) == word_no_accents]
+        # sort before max() so equal-frequency candidates always correct to the same word,
+        # instead of depending on set iteration order (which varies with hash randomization)
         if diacritics_candidates:
-            return max(diacritics_candidates, key=self.__getitem__)
-        return max(candidates, key=self.__getitem__)
+            return max(sorted(diacritics_candidates), key=self.__getitem__)
+        return max(sorted(candidates), key=self.__getitem__)
 
     def candidates(self, word: KeyT) -> set[str] | None:
         """Generate possible spelling corrections for the word.
