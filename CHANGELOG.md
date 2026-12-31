@@ -4,6 +4,7 @@
 
 * French dictionary: add about 39,700 elided words such as `c'est`, `l'école` and `qu'il` with their real frequencies; the build dropped every word containing an apostrophe, so most French sentences had unknown words. The elided prefixes on their own (`l'`, `qu'`), which no tokenizer produces, are removed, and `quelqu'un` and `aujourd'hui` get their real frequencies. Each word was checked against the reference word list and the French Hunspell dictionary (`scripts/extract_french_elisions.py`); see [PR 229](https://github.com/barrust/pyspellchecker/pull/229) for the report; thanks [@leocarboo](https://github.com/leocarboo)
 * Dictionary build script: update the OpenSubtitles download links, which no longer worked
+* Dutch dictionary: remove 450 possessives of names such as `alex'`; no tokenizer produces a word ending in an apostrophe (`Alex' boek` gives `Alex`, which is in the dictionary), so they could never match, and the search suggested them as corrections (`jesus` gave `jesus'`)
 
 ## Version 0.9.2
 

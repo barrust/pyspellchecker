@@ -24,6 +24,22 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.correction("1213"), "1213")
         self.assertEqual(spell.correction("1213.9"), "1213.9")
 
+    def test_correction_tie_break_is_deterministic(self):
+        """test that equal-frequency candidates always correct to the same word"""
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_json({"cat": 5, "bat": 5, "hat": 5, "rat": 5, "mat": 5})
+        # all candidates are equally frequent, so the alphabetically first one wins
+        self.assertEqual(spell.correction("xat"), "bat")
+
+        # a more frequent candidate still wins over the alphabetical order
+        spell.word_frequency.add("cat", 1)
+        self.assertEqual(spell.correction("xat"), "cat")
+
+        # the diacritics-preferring branch breaks ties the same way (è sorts before é)
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_json({"café": 5, "cafè": 5})
+        self.assertEqual(spell.correction("cafe"), "cafè")
+
     def test_candidates(self):
         """test spell checker candidates"""
         spell = SpellChecker()
@@ -902,6 +918,14 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.correction("qu'il"), "qu'il")
         self.assertNotIn("l'", spell)  # an elided prefix is not a word on its own
         self.assertEqual(spell.unknown(["j'était"]), {"j'était"})  # it is j'étais
+
+    def test_dutch_possessives(self):
+        """The Dutch dictionary has no possessives such as "alex'", which no tokenizer produces"""
+        spell = SpellChecker(language="nl")
+        self.assertEqual(list(spell.split_words("Alex' boek")), ["Alex", "boek"])
+        self.assertEqual(spell.unknown(["alex", "boek"]), set())
+        self.assertNotIn("alex'", spell)
+        self.assertFalse(spell.correction("jesus").endswith("'"))  # it suggested "jesus'"
 
     def test_diacritics_mismatch(self):
         """Test diacritics mismatch"""
