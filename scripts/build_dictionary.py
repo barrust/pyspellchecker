@@ -6,18 +6,18 @@ Desc:   A script to automate the building of multiple dictionaries based on
         suitable text file is obtained. It can also be run on a previously
         generated word frequency list to remove known problem areas.
 Author: Tyler Barrus
-Notes:  The original inputs are from OpenSubtitles (http://opus.nlpl.eu/OpenSubtitles2018.php):
-        English Input:    http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.en.gz
-        Spanish Input:    http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.es.gz
-        German Input:     http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.de.gz
-        French Input:     http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.fr.gz
-        Portuguese Input: http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.pt.gz
-        Russian Input:    http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.ru.gz
-        Arabic Input:     http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.ar.gz
-        Basque Input:     http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.eu.gz
+Notes:  The original inputs are from OpenSubtitles (https://opus.nlpl.eu/legacy/OpenSubtitles-v2018.php):
+        English Input:    https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/en.txt.gz
+        Spanish Input:    https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/es.txt.gz
+        German Input:     https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/de.txt.gz
+        French Input:     https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/fr.txt.gz
+        Portuguese Input: https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/pt.txt.gz
+        Russian Input:    https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/ru.txt.gz
+        Arabic Input:     https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/ar.txt.gz
+        Basque Input:     https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/eu.txt.gz
         Latvian Input:    https://huggingface.co/datasets/RaivisDejus/latvian-text
-        Dutch Input:      http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.nl.gz
-        Italian Input:    http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.it.gz
+        Dutch Input:      https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/nl.txt.gz
+        Italian Input:    https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/it.txt.gz
         Persian Input:    https://drive.google.com/open?id=1mBeSSrEnajB2qxYs67tQbEDWmpRMZ0U0
 Requirements:
         The script requires more than the standard library to run in its
