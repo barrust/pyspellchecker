@@ -302,7 +302,12 @@ class SpellChecker:
         transposes = [L + R[1] + R[0] + R[2:] for L, R in splits if len(R) > 1]
         replaces = [L + c + R[1:] for L, R in splits if R for c in letters]
         inserts = [L + c + R for L, R in splits for c in letters]
-        return set(deletes + transposes + replaces + inserts)
+        edits = deletes + transposes + replaces + inserts
+        if tmp_word.isascii() and all(c.isascii() for c in letters):
+            return set(edits)
+        # Even with NFC input, an edit can move a combining mark next to
+        # a new base letter. The fast dictionary lookups assume NFC keys.
+        return {unicodedata.normalize("NFC", edit) for edit in edits}
 
     def edit_distance_2(self, word: KeyT) -> list[str]:
         """Compute all strings two edits away from `word`, using only the letters in the corpus.
