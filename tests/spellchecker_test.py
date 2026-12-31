@@ -909,6 +909,14 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.correction("EMISSION"), "émission")
         self.assertEqual(spell.correction("Émission"), "Émission")
 
+    def test_dutch_possessives(self):
+        """The Dutch dictionary has no possessives such as "alex'", which no tokenizer produces"""
+        spell = SpellChecker(language="nl")
+        self.assertEqual(list(spell.split_words("Alex' boek")), ["Alex", "boek"])
+        self.assertEqual(spell.unknown(["alex", "boek"]), set())
+        self.assertNotIn("alex'", spell)
+        self.assertFalse(spell.correction("jesus").endswith("'"))  # it suggested "jesus'"
+
     def test_diacritics_mismatch(self):
         """Test diacritics mismatch"""
         spell = SpellChecker(language="fr")
