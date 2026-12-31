@@ -579,11 +579,6 @@ def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_di
     for misfit in small_frequency:
         word_frequency.pop(misfit)
 
-    # remove flagged misspellings
-    for line in load_include_exclude(filepath_exclude):
-        if line in word_frequency:
-            word_frequency.pop(line)
-
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
     dictionary_words = load_reference_words(filepath_dictionary, letters)
@@ -598,6 +593,11 @@ def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_di
         # elided prefixes such as "l'" on their own: the tokenizer keeps them attached ("l'école")
         if word not in word_frequency and not word.endswith("'"):
             word_frequency[word] = MINIMUM_FREQUENCY
+
+    # remove flagged words, after the reference words are added so it can remove those too ("man's")
+    for line in load_include_exclude(filepath_exclude):
+        if line in word_frequency:
+            word_frequency.pop(line)
 
     # Add known missing words back in (ugh)
     for line in load_include_exclude(filepath_include):
