@@ -547,15 +547,15 @@ def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_di
         filepath_elisions (str): The elided words to keep (l'école, c'est), from extract_french_elisions.py;
             they keep their counts, as each was checked against the reference word list and Hunspell
     """
-    # the apostrophe is part of words such as "aujourd'hui" and the elided "l'école"
-    letters = set("abcdefghijklmnopqrstuvwxyzéàèùâêîôûëïüÿçœæ'")
+    # the apostrophe and the hyphen are part of words such as "aujourd'hui", the elided "l'école" and "peut-être"
+    letters = set("abcdefghijklmnopqrstuvwxyzéàèùâêîôûëïüÿçœæ'-")
     elisions = set(load_include_exclude(filepath_elisions))
 
     # fix issues with words containing other characters
     invalid_chars = list()
     for key in word_frequency:
         kl = set(key)
-        if kl.issubset(letters) or key in elisions:  # elided compounds such as "d'après-midi"
+        if kl.issubset(letters):
             continue
         invalid_chars.append(key)
     for misfit in invalid_chars:
