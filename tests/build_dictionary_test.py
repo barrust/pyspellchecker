@@ -61,6 +61,18 @@ class TestBuildDictionary(unittest.TestCase):
             words = build_dictionary.load_reference_words(path, set("abcdefghijklmnopqrstuvwxyz'"))
         self.assertEqual(words, ["zo'n", "a.u.b.", "'s-gravenhage"])
 
+    def test_dutch_skips_possessives(self):
+        """Reference possessives such as "alex'" are not added: the tokenizer drops a trailing apostrophe."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {}
+            for name, text in (("exclude", ""), ("include", ""), ("reference", "alex\nalex'\nzo'n\nfiets\n")):
+                paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                with open(paths[name], "w", encoding="utf-8") as fobj:
+                    fobj.write(text)
+            counts = {"zo'n": 300, "fiets": 200}
+            words = build_dictionary.clean_dutch(counts, paths["exclude"], paths["include"], paths["reference"])
+        self.assertEqual(words, {"zo'n": 300, "fiets": 200, "alex": build_dictionary.MINIMUM_FREQUENCY})
+
     def test_basque_drops_tripled_letters(self):
         """Basque never repeats a letter three times, so "shhh" and "erraaaza" are left out."""
         with tempfile.TemporaryDirectory() as tmpdir:
