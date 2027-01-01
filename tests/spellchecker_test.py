@@ -941,6 +941,13 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.correction("reir"), "reír")  # a misspelling in the reference word list
         self.assertEqual(spell.unknown(["sientate", "porfavor"]), {"sientate", "porfavor"})
 
+    def test_italian_common_words(self):
+        """The Italian dictionary has the common words its reference list lacks, and no English"""
+        spell = SpellChecker(language="it")
+        words = spell.split_words("Buongiorno, il poliziotto e la dottoressa sono qui. L'uomo c'è.")
+        self.assertEqual(spell.unknown(words), set())
+        self.assertNotIn("of", spell)
+
     def test_russian_prepositions(self):
         """The Russian dictionary has the prepositions without a vowel (в, с, к)"""
         spell = SpellChecker(language="ru")

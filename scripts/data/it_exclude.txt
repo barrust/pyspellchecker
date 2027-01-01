@@ -1,0 +1,7 @@
+# English words in the reference word list
+of
+is
+he
+at
+from
+an

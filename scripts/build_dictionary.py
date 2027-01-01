@@ -339,7 +339,7 @@ def clean_spanish(word_frequency, filepath_exclude, filepath_include, filepath_d
         filepath_include (str):
         filepath_dictionary (str):
         filepath_accepted (str): Corpus words to keep besides the reference words (tiene, años, qué), from
-            extract_spanish_words.py; the reference word list holds headwords only
+            extract_hunspell_words.py; the reference word list holds headwords only
     """
     letters = set("abcdefghijklmnopqrstuvwxyzáéíóúüñ")
 
@@ -437,7 +437,17 @@ def clean_spanish(word_frequency, filepath_exclude, filepath_include, filepath_d
     return word_frequency
 
 
-def clean_italian(word_frequency, filepath_exclude, filepath_include, filepath_dictionary):
+def clean_italian(word_frequency, filepath_exclude, filepath_include, filepath_dictionary, filepath_accepted=None):
+    """Clean an Italian word frequency list.
+
+    Args:
+        word_frequency (Counter):
+        filepath_exclude (str):
+        filepath_include (str):
+        filepath_dictionary (str):
+        filepath_accepted (str): Corpus words to keep besides the reference words (poliziotto, buongiorno), from
+            extract_hunspell_words.py
+    """
     letters = set("abcdefghijklmnopqrstuvwxyzáéíóúüàèìòù")
 
     # fix issues with words containing other characters
@@ -463,9 +473,10 @@ def clean_italian(word_frequency, filepath_exclude, filepath_include, filepath_d
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
     dictionary_words = load_reference_words(filepath_dictionary, letters)
+    accepted = set(load_include_exclude(filepath_accepted)) if filepath_accepted else set()
 
     for word in word_frequency:
-        if word not in dictionary_words:
+        if word not in dictionary_words and word not in accepted:
             final_words_to_remove.append(word)
     for word in final_words_to_remove:
         word_frequency.pop(word)
@@ -1236,7 +1247,8 @@ if __name__ == "__main__":
         word_frequency = clean_spanish(word_frequency, exclude_filepath, include_filepath, dict_path, accepted_path)
     elif args.language == "it":
         dict_path = os.path.abspath(f"{data_path}/levidromelist-dicts/italian.txt")
-        word_frequency = clean_italian(word_frequency, exclude_filepath, include_filepath, dict_path)
+        accepted_path = os.path.abspath(f"{data_path}/it_hunspell.txt")
+        word_frequency = clean_italian(word_frequency, exclude_filepath, include_filepath, dict_path, accepted_path)
     elif args.language == "de":
         dict_path = os.path.abspath(f"{data_path}/levidromelist-dicts/new_german.txt")
         word_frequency = clean_german(word_frequency, exclude_filepath, include_filepath, dict_path)

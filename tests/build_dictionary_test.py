@@ -14,7 +14,7 @@ sys.path.insert(0, SCRIPTS)
 import build_dictionary  # noqa: E402  (scripts/ is not a package)
 import extract_french_elisions  # noqa: E402
 import extract_french_ligatures  # noqa: E402
-import extract_spanish_words  # noqa: E402
+import extract_hunspell_words  # noqa: E402
 
 
 class TestBuildDictionary(unittest.TestCase):
@@ -173,26 +173,45 @@ class TestBuildDictionary(unittest.TestCase):
         }
         for (base, word), expected in cases.items():
             with self.subTest(word=word):
-                self.assertEqual(extract_spanish_words.pronoun_spelling(base, word), expected)
-        self.assertIsNone(extract_spanish_words.pronoun_spelling("reír", "reirse"))  # a hiatus is left to Hunspell
+                self.assertEqual(extract_hunspell_words.pronoun_spelling(base, word), expected)
+        self.assertIsNone(extract_hunspell_words.pronoun_spelling("reír", "reirse"))  # a hiatus is left to Hunspell
 
     def test_spanish_rule_bases(self):
         """The bases a word can come from: a verb form without its pronouns, or a word without its diminutive."""
-        self.assertIn("permita", extract_spanish_words.pronoun_bases("permítame"))
-        self.assertIn("vamos", extract_spanish_words.pronoun_bases("vámonos"))
-        self.assertNotIn("car", extract_spanish_words.pronoun_bases("carlos"))  # not a verb form
+        self.assertIn("permita", extract_hunspell_words.pronoun_bases("permítame"))
+        self.assertIn("vamos", extract_hunspell_words.pronoun_bases("vámonos"))
+        self.assertNotIn("car", extract_hunspell_words.pronoun_bases("carlos"))  # not a verb form
         for word, base in (("amiguito", "amigo"), ("pobrecito", "pobre"), ("gatitos", "gatos"), ("lucecita", "luz")):
             with self.subTest(word=word):
-                self.assertIn(base, extract_spanish_words.diminutive_bases(word))
+                self.assertIn(base, extract_hunspell_words.diminutive_bases(word))
 
     def test_spanish_accepted_through_rules(self):
         """A word Hunspell rejects is kept when its base is a word and its accents are right, unless another
         accenting of it is a word."""
         valid = {"permita", "amigo", "vamos", "ex", "exo", "car"}
         words = {"permítame", "permitame", "amiguito", "vámonos", "vamonos", "exito", "carlos"}
-        with mock.patch.object(extract_spanish_words, "hunspell_accepts", lambda words, _: set(words) & valid):
-            found = extract_spanish_words.accepted_through_rules(words, {"éxito"}, ["es_ES"])
+        with mock.patch.object(extract_hunspell_words, "hunspell_accepts", lambda words, _: set(words) & valid):
+            found = extract_hunspell_words.accepted_through_rules(words, {"éxito"}, ["es_ES"])
         self.assertEqual(found, {"permítame", "amiguito", "vámonos"})
+
+    def test_italian_keeps_accepted_words(self):
+        """Italian corpus words in the accepted list are kept with their counts, like reference words."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {}
+            for name, text in (
+                ("exclude", "of\n"),
+                ("include", ""),
+                ("reference", "polizia\nof\n"),
+                ("accepted", "poliziotto\n"),
+            ):
+                paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                with open(paths[name], "w", encoding="utf-8") as fobj:
+                    fobj.write(text)
+            counts = {"poliziotto": 900, "polizia": 800, "poliziottto": 60, "of": 500}
+            words = build_dictionary.clean_italian(
+                counts, paths["exclude"], paths["include"], paths["reference"], paths["accepted"]
+            )
+        self.assertEqual(words, {"poliziotto": 900, "polizia": 800})
 
     def test_russian_keeps_prepositions(self):
         """Russian words without a vowel are removed, except prepositions and particles such as "в"."""
