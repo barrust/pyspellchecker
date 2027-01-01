@@ -725,11 +725,11 @@ def clean_russian(word_frequency, filepath_exclude, filepath_include):
     for misfit in invalid_chars:
         word_frequency.pop(misfit)
 
-    # remove words without a vowel
+    # remove words without a vowel, except the prepositions and particles that have none
     no_vowels = list()
     vowels = set("аеёиоуыэюя")
     for key in word_frequency:
-        if vowels.isdisjoint(key):
+        if vowels.isdisjoint(key) and key not in ("в", "с", "к", "ж", "б"):
             no_vowels.append(key)
     for misfit in no_vowels:
         word_frequency.pop(misfit)

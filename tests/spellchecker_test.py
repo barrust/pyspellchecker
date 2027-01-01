@@ -941,6 +941,11 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.correction("reir"), "reír")  # a misspelling in the reference word list
         self.assertEqual(spell.unknown(["sientate", "porfavor"]), {"sientate", "porfavor"})
 
+    def test_russian_prepositions(self):
+        """The Russian dictionary has the prepositions without a vowel (в, с, к)"""
+        spell = SpellChecker(language="ru")
+        self.assertEqual(spell.unknown(spell.split_words("Я был в доме с ним, к тебе.")), set())
+
     def test_dutch_possessives(self):
         """The Dutch dictionary has no possessives such as "alex'", which no tokenizer produces"""
         spell = SpellChecker(language="nl")

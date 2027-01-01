@@ -194,6 +194,16 @@ class TestBuildDictionary(unittest.TestCase):
             found = extract_spanish_words.accepted_through_rules(words, {"éxito"}, ["es_ES"])
         self.assertEqual(found, {"permítame", "amiguito", "vámonos"})
 
+    def test_russian_keeps_prepositions(self):
+        """Russian words without a vowel are removed, except prepositions and particles such as "в"."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {name: os.path.join(tmpdir, f"{name}.txt") for name in ("exclude", "include")}
+            for path in paths.values():
+                open(path, "w", encoding="utf-8").close()
+            counts = {"в": 900, "с": 800, "к": 700, "дом": 600, "днк": 500, "ч": 400}
+            words = build_dictionary.clean_russian(counts, paths["exclude"], paths["include"])
+        self.assertEqual(words, {"в": 900, "с": 800, "к": 700, "дом": 600})
+
     def test_exclude_removes_reference_words(self):
         """The exclude list also removes words that are in the reference word list."""
         for clean in (
