@@ -1054,9 +1054,13 @@ def clean_dutch(word_frequency, filepath_exclude, filepath_include, filepath_dic
         word_frequency.pop(word)
 
     for word in dictionary_words:
-        # possessives such as "alex'": the tokenizer drops a trailing apostrophe ("Alex' boek" -> "Alex")
-        if word not in word_frequency and not word.endswith("'"):
+        if word not in word_frequency:
             word_frequency[word] = MINIMUM_FREQUENCY
+
+    # forms the tokenizer never produces as written: it drops a leading or trailing apostrophe ("Alex' boek" ->
+    # "Alex", "'s-Hertogenbosch" -> "s", "Hertogenbosch") and splits at periods ("a.u.b.")
+    for word in [w for w in word_frequency if w.startswith("'") or w.endswith(("'", "-")) or "." in w]:
+        word_frequency.pop(word)
 
     # Add known missing words back in (ugh)
     for line in load_include_exclude(filepath_include):

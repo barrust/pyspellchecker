@@ -129,10 +129,14 @@ class TestBuildDictionary(unittest.TestCase):
                 self.assertEqual(words, {"casa": 500})
 
     def test_dutch_skips_possessives(self):
-        """Reference possessives such as "alex'" are not added: the tokenizer drops a trailing apostrophe."""
+        """Dutch forms the tokenizer never produces ("alex'", "a.u.b.", "'s-gravenhage") are left out."""
         with tempfile.TemporaryDirectory() as tmpdir:
             paths = {}
-            for name, text in (("exclude", ""), ("include", ""), ("reference", "alex\nalex'\nzo'n\nfiets\n")):
+            for name, text in (
+                ("exclude", ""),
+                ("include", ""),
+                ("reference", "alex\nalex'\nzo'n\nfiets\na.u.b.\n's-gravenhage\n"),
+            ):
                 paths[name] = os.path.join(tmpdir, f"{name}.txt")
                 with open(paths[name], "w", encoding="utf-8") as fobj:
                     fobj.write(text)
