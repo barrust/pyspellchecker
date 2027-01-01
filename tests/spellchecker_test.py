@@ -924,6 +924,14 @@ class TestSpellChecker(unittest.TestCase):
         self.assertNotIn("av.", spell)
         self.assertNotEqual(spell.correction("pseudoo"), "pseudo-")
 
+    def test_french_ligatures(self):
+        """The French dictionary has the words spelled with "œ" (cœur), as well as with "oe" (coeur)"""
+        spell = SpellChecker(language="fr")
+        words = spell.split_words("Le cœur de ma sœur, l'œil et l'œuvre, un bœuf et un œuf, coeur et soeur.")
+        self.assertEqual(spell.unknown(words), set())
+        self.assertEqual(spell.correction("cœur"), "cœur")  # it gave "cour"
+        self.assertNotIn("mœlle", spell)  # moelle never takes the ligature
+
     def test_spanish_common_words(self):
         """The Spanish dictionary has the conjugated, plural and accented forms, not only headwords"""
         spell = SpellChecker(language="es")
