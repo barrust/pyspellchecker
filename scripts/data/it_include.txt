@@ -231,3 +231,7 @@ Sahara Occidentale
 Yemen
 Zambia
 Zimbabwe
+# written with a final apostrophe (po', be', mo'), which the tokenizer drops
+po
+be
+mo
