@@ -11,6 +11,7 @@ SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, SCRIPTS)
 
 import build_dictionary  # noqa: E402  (scripts/ is not a package)
+import extract_french_elisions  # noqa: E402
 
 
 class TestBuildDictionary(unittest.TestCase):
@@ -60,6 +61,99 @@ class TestBuildDictionary(unittest.TestCase):
                 fobj.write("zo'n\n's avonds\na capella\na.u.b.\n's-gravenhage\n")
             words = build_dictionary.load_reference_words(path, set("abcdefghijklmnopqrstuvwxyz'"))
         self.assertEqual(words, ["zo'n", "a.u.b.", "'s-gravenhage"])
+
+    def test_french_keeps_elided_words(self):
+        """French elided words in the elision list keep their counts; bare elided prefixes are left out."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {}
+            for name, text in (
+                ("exclude", ""),
+                ("include", ""),
+                ("reference", "l'\nj'\nécole\nest\naujourd'hui\n"),
+                ("elisions", "# comment\nl'école\n"),
+            ):
+                paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                with open(paths[name], "w", encoding="utf-8") as fobj:
+                    fobj.write(text)
+            counts = {"l'école": 3, "aujourd'hui": 900, "est": 200, "l'xyz": 100, "j'était": 80}
+            words = build_dictionary.clean_french(
+                counts, paths["exclude"], paths["include"], paths["reference"], paths["elisions"]
+            )
+        # an elided word in the list keeps its count, even below the minimum frequency; "aujourd'hui" is a
+        # reference word and keeps its count too; other words with an apostrophe and bare prefixes are dropped
+        expected = {"l'école": 3, "aujourd'hui": 900, "est": 200, "école": build_dictionary.MINIMUM_FREQUENCY}
+        self.assertEqual(words, expected)
+
+    def test_french_reference_words(self):
+        """French reference words: hyphenated words keep their counts, forms no tokenizer produces are left out,
+        and the exclude list also removes reference words."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {}
+            for name, text in (
+                ("exclude", "man's\n"),
+                ("include", ""),
+                ("reference", "peut-être\ndemi-\nav.\nl'\nman's\nheure\n"),
+                ("elisions", ""),
+            ):
+                paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                with open(paths[name], "w", encoding="utf-8") as fobj:
+                    fobj.write(text)
+            counts = {"peut-être": 500, "heure": 400}
+            words = build_dictionary.clean_french(
+                counts, paths["exclude"], paths["include"], paths["reference"], paths["elisions"]
+            )
+        self.assertEqual(words, {"peut-être": 500, "heure": 400})
+
+    def test_french_elision_candidates(self):
+        """An elided word is a reference prefix and a reference word that starts with a vowel or an h."""
+        reference = {"l'", "j'", "qu'", "école", "des", "homme", "aujourd'hui"}
+        counts = {"l'école": 9, "l'homme": 5, "j'des": 4, "l'ecole": 3, "qu'": 2, "aujourd'hui": 7, "c'est": 8}
+        self.assertEqual(extract_french_elisions.candidate_elisions(counts, reference), {"l'école", "l'homme"})
+
+    def test_exclude_removes_reference_words(self):
+        """The exclude list also removes words that are in the reference word list."""
+        for clean in (
+            build_dictionary.clean_english,
+            build_dictionary.clean_spanish,
+            build_dictionary.clean_italian,
+            build_dictionary.clean_german,
+            build_dictionary.clean_portuguese,
+        ):
+            with self.subTest(clean=clean.__name__), tempfile.TemporaryDirectory() as tmpdir:
+                paths = {}
+                for name, text in (("exclude", "mesa\n"), ("include", ""), ("reference", "casa\nmesa\n")):
+                    paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                    with open(paths[name], "w", encoding="utf-8") as fobj:
+                        fobj.write(text)
+                words = clean({"casa": 500}, paths["exclude"], paths["include"], paths["reference"])
+                self.assertEqual(words, {"casa": 500})
+
+    def test_include_words_keep_corpus_counts(self):
+        """Include list words get their corpus counts when the corpus has a higher one."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "it_include.txt")
+            with open(path, "w", encoding="utf-8") as fobj:
+                fobj.write("# comment\npo\nbe\nnuova\n")
+            words = {"po": 50, "be": 50, "nuova": 50, "casa": 900}
+            build_dictionary.use_corpus_counts(words, {"po": 690607, "be": 22, "casa": 1000}, path)
+        # po gets its corpus count; be keeps the higher count; nuova is not in the corpus; casa is not included
+        self.assertEqual(words, {"po": 690607, "be": 50, "nuova": 50, "casa": 900})
+
+    def test_dutch_skips_possessives(self):
+        """Dutch forms the tokenizer never produces ("alex'", "a.u.b.", "'s-gravenhage") are left out."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {}
+            for name, text in (
+                ("exclude", ""),
+                ("include", ""),
+                ("reference", "alex\nalex'\nzo'n\nfiets\na.u.b.\n's-gravenhage\n"),
+            ):
+                paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                with open(paths[name], "w", encoding="utf-8") as fobj:
+                    fobj.write(text)
+            counts = {"zo'n": 300, "fiets": 200}
+            words = build_dictionary.clean_dutch(counts, paths["exclude"], paths["include"], paths["reference"])
+        self.assertEqual(words, {"zo'n": 300, "fiets": 200, "alex": build_dictionary.MINIMUM_FREQUENCY})
 
     def test_basque_drops_tripled_letters(self):
         """Basque never repeats a letter three times, so "shhh" and "erraaaza" are left out."""

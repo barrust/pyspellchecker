@@ -24,6 +24,22 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.correction("1213"), "1213")
         self.assertEqual(spell.correction("1213.9"), "1213.9")
 
+    def test_correction_tie_break_is_deterministic(self):
+        """test that equal-frequency candidates always correct to the same word"""
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_json({"cat": 5, "bat": 5, "hat": 5, "rat": 5, "mat": 5})
+        # all candidates are equally frequent, so the alphabetically first one wins
+        self.assertEqual(spell.correction("xat"), "bat")
+
+        # a more frequent candidate still wins over the alphabetical order
+        spell.word_frequency.add("cat", 1)
+        self.assertEqual(spell.correction("xat"), "cat")
+
+        # the diacritics-preferring branch breaks ties the same way (è sorts before é)
+        spell = SpellChecker(language=None)
+        spell.word_frequency.load_json({"café": 5, "cafè": 5})
+        self.assertEqual(spell.correction("cafe"), "cafè")
+
     def test_candidates(self):
         """test spell checker candidates"""
         spell = SpellChecker()
@@ -893,6 +909,38 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.correction("EMISSION"), "émission")
         self.assertEqual(spell.correction("Émission"), "Émission")
 
+    def test_french_elided_words(self):
+        """The French dictionary has the elided words the tokenizer keeps whole (l'école, qu'il)"""
+        spell = SpellChecker(language="fr")
+        words = spell.split_words("Aujourd'hui, c'est l'école qu'il préfère, j'ai dit d'accord.")
+        self.assertEqual(spell.unknown(words), set())
+        self.assertEqual(spell.correction("l'ecole"), "l'école")
+        self.assertEqual(spell.correction("qu'il"), "qu'il")
+        self.assertNotIn("l'", spell)  # an elided prefix is not a word on its own
+        self.assertEqual(spell.unknown(["j'était"]), {"j'était"})  # it is j'étais
+        # abbreviations and word prefixes are never produced by the tokenizer, nor suggested
+        self.assertNotIn("av.", spell)
+        self.assertNotEqual(spell.correction("pseudoo"), "pseudo-")
+
+    def test_dutch_possessives(self):
+        """The Dutch dictionary has no possessives such as "alex'", which no tokenizer produces"""
+        spell = SpellChecker(language="nl")
+        self.assertEqual(list(spell.split_words("Alex' boek")), ["Alex", "boek"])
+        self.assertEqual(spell.unknown(["alex", "boek"]), set())
+        self.assertNotIn("alex'", spell)
+        self.assertFalse(spell.correction("jesus").endswith("'"))  # it suggested "jesus'"
+        self.assertNotIn("a.u.b.", spell)  # the tokenizer splits at periods
+
+    def test_italian_final_apostrophe(self):
+        """Italian words written with a final apostrophe (un po') are known once the tokenizer drops it"""
+        spell = SpellChecker(language="it")
+        self.assertEqual(spell.unknown(spell.split_words("Aspetta un po', be', mo' basta")), set())
+
+    def test_english_exclude_list_applies(self):
+        """Words in the English exclude list are not in the dictionary, even if the reference list has them"""
+        spell = SpellChecker()
+        self.assertNotIn("accidently", spell)  # a common misspelling of "accidentally"
+
     def test_diacritics_mismatch(self):
         """Test diacritics mismatch"""
         spell = SpellChecker(language="fr")
@@ -939,6 +987,17 @@ class TestSpellChecker(unittest.TestCase):
                 spell.word_frequency.load_words(["café"])
                 self.assertEqual(spell.candidates(word), {"café"})
                 self.assertEqual(spell.correction(word), "café")
+
+    def test_candidates_recompose_without_input_combining_class(self):
+        """A class-zero Hangul composition or alphabet mark can arise after an edit."""
+        for words, word, expected in (
+            (["가"], "\u1100x\u1161", "가"),
+            (["café", "x\u0301"], "cafex", "café"),
+        ):
+            with self.subTest(word=word):
+                spell = SpellChecker(language=None, distance=1)
+                spell.word_frequency.load_words(words)
+                self.assertEqual(spell.candidates(word), {expected})
 
     def test_nfd_unicode_word_frequency_mutations(self):
         """Test that WordFrequency normalizes NFD input on load, tokenize, pop, and remove."""
