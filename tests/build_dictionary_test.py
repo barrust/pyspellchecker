@@ -110,11 +110,44 @@ class TestBuildDictionary(unittest.TestCase):
         counts = {"l'école": 9, "l'homme": 5, "j'des": 4, "l'ecole": 3, "qu'": 2, "aujourd'hui": 7, "c'est": 8}
         self.assertEqual(extract_french_elisions.candidate_elisions(counts, reference), {"l'école", "l'homme"})
 
+    def test_exclude_removes_reference_words(self):
+        """The exclude list also removes words that are in the reference word list."""
+        for clean in (
+            build_dictionary.clean_english,
+            build_dictionary.clean_spanish,
+            build_dictionary.clean_italian,
+            build_dictionary.clean_german,
+            build_dictionary.clean_portuguese,
+        ):
+            with self.subTest(clean=clean.__name__), tempfile.TemporaryDirectory() as tmpdir:
+                paths = {}
+                for name, text in (("exclude", "mesa\n"), ("include", ""), ("reference", "casa\nmesa\n")):
+                    paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                    with open(paths[name], "w", encoding="utf-8") as fobj:
+                        fobj.write(text)
+                words = clean({"casa": 500}, paths["exclude"], paths["include"], paths["reference"])
+                self.assertEqual(words, {"casa": 500})
+
+    def test_include_words_keep_corpus_counts(self):
+        """Include list words get their corpus counts when the corpus has a higher one."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "it_include.txt")
+            with open(path, "w", encoding="utf-8") as fobj:
+                fobj.write("# comment\npo\nbe\nnuova\n")
+            words = {"po": 50, "be": 50, "nuova": 50, "casa": 900}
+            build_dictionary.use_corpus_counts(words, {"po": 690607, "be": 22, "casa": 1000}, path)
+        # po gets its corpus count; be keeps the higher count; nuova is not in the corpus; casa is not included
+        self.assertEqual(words, {"po": 690607, "be": 50, "nuova": 50, "casa": 900})
+
     def test_dutch_skips_possessives(self):
-        """Reference possessives such as "alex'" are not added: the tokenizer drops a trailing apostrophe."""
+        """Dutch forms the tokenizer never produces ("alex'", "a.u.b.", "'s-gravenhage") are left out."""
         with tempfile.TemporaryDirectory() as tmpdir:
             paths = {}
-            for name, text in (("exclude", ""), ("include", ""), ("reference", "alex\nalex'\nzo'n\nfiets\n")):
+            for name, text in (
+                ("exclude", ""),
+                ("include", ""),
+                ("reference", "alex\nalex'\nzo'n\nfiets\na.u.b.\n's-gravenhage\n"),
+            ):
                 paths[name] = os.path.join(tmpdir, f"{name}.txt")
                 with open(paths[name], "w", encoding="utf-8") as fobj:
                     fobj.write(text)

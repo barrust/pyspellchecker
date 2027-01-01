@@ -6,6 +6,11 @@
 * Dictionary build script: update the OpenSubtitles download links, which no longer worked
 * Dictionary build script: the French exclude list can remove words from the reference word list (they were added back afterwards)
 * Dutch dictionary: remove 450 possessives of names such as `alex'`; no tokenizer produces a word ending in an apostrophe (`Alex' boek` gives `Alex`, which is in the dictionary), so they could never match, and the search suggested them as corrections (`jesus` gave `jesus'`)
+* Dictionary build script: the exclude lists can remove words from the reference word lists (they were added back afterwards); English loses 86 excluded words such as `accidently` and `altho`. Dutch keeps the old order until its exclude list, which also lists valid Dutch words, is reviewed by a Dutch speaker
+* Dictionary build script: words in the include lists get their corpus frequencies instead of the minimum frequency when the corpus has them (Spanish `unidos`, Dutch `patiënt`, Italian `vincent`)
+* Dutch dictionary: remove 202 forms the tokenizer never produces, such as abbreviations (`a.u.b.`) and words starting with an apostrophe (`'s-gravenhage`)
+* Italian dictionary: add `po`, `be` and `mo`, written with a final apostrophe (`un po'`) that the tokenizer drops
+* Arabic and Basque dictionaries: remove a run-together subtitle credit and a run-together phrase
 
 ## Version 0.9.2
 

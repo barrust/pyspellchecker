@@ -929,6 +929,17 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.unknown(["alex", "boek"]), set())
         self.assertNotIn("alex'", spell)
         self.assertFalse(spell.correction("jesus").endswith("'"))  # it suggested "jesus'"
+        self.assertNotIn("a.u.b.", spell)  # the tokenizer splits at periods
+
+    def test_italian_final_apostrophe(self):
+        """Italian words written with a final apostrophe (un po') are known once the tokenizer drops it"""
+        spell = SpellChecker(language="it")
+        self.assertEqual(spell.unknown(spell.split_words("Aspetta un po', be', mo' basta")), set())
+
+    def test_english_exclude_list_applies(self):
+        """Words in the English exclude list are not in the dictionary, even if the reference list has them"""
+        spell = SpellChecker()
+        self.assertNotIn("accidently", spell)  # a common misspelling of "accidentally"
 
     def test_diacritics_mismatch(self):
         """Test diacritics mismatch"""
