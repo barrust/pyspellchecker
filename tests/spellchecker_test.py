@@ -1070,3 +1070,34 @@ class TestSpellChecker(unittest.TestCase):
         sensitive.word_frequency.dictionary["Paris"] = 5
         self.assertEqual(list(sensitive.word_frequency.dictionary), ["Paris"])
         self.assertNotIn("paris", sensitive.word_frequency)
+
+    def test_bulk_counter_methods_normalize_keys(self):
+        """subtract, -=, |=, and &= normalize keys instead of corrupting existing entries."""
+        cases = (
+            ("subtract_dict", lambda d: d.subtract({"CAT": 1}), {"cat": 1, "dog": 1}),
+            ("subtract_list", lambda d: d.subtract(["CAT"]), {"cat": 1, "dog": 1}),
+            ("subtract_kwargs", lambda d: d.subtract(CAT=1), {"cat": 1, "dog": 1}),
+            ("isub", lambda d: d.__isub__(Counter({"CAT": 1})), {"cat": 1, "dog": 1}),
+            ("ior", lambda d: d.__ior__(Counter({"CAT": 1})), {"cat": 2, "dog": 1}),
+            ("iand", lambda d: d.__iand__(Counter({"CAT": 5})), {"cat": 2}),
+        )
+        for name, op, expected in cases:
+            with self.subTest(op=name):
+                spell = SpellChecker(language=None)
+                spell.word_frequency.load_words(["cat", "cat", "dog"])
+                op(spell.word_frequency.dictionary)
+                self.assertEqual(dict(spell.word_frequency.dictionary), expected)
+                self.assert_statistics_match_dictionary(spell.word_frequency)
+
+        # Decomposed NFD Unicode and bytes keys normalize even when case_sensitive=True
+        sensitive = SpellChecker(language=None, case_sensitive=True)
+        sensitive.word_frequency.load_words(["caf\u00e9", "caf\u00e9", "dog"])
+        sens_dict = sensitive.word_frequency.dictionary
+        sens_dict -= Counter({"cafe\u0301": 1})
+        self.assertEqual(dict(sens_dict), {"caf\u00e9": 1, "dog": 1})
+
+        bytes_spell = SpellChecker(language=None)
+        bytes_spell.word_frequency.load_words(["cat", "cat", "dog"])
+        bytes_dict = bytes_spell.word_frequency.dictionary
+        bytes_dict &= Counter({b"cat": 5})
+        self.assertEqual(dict(bytes_dict), {"cat": 2})

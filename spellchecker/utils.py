@@ -83,6 +83,44 @@ class _VersionedCounter(Counter[str]):
         counts.update(self.normalize_counts(kwds))
         super().update(counts)
 
+    def subtract(
+        self, iterable: typing.Iterable[KeyT] | typing.Mapping[KeyT, int] | None = None, /, **kwds: int
+    ) -> None:
+        self._version += 1
+        if iterable is not None:
+            if isinstance(iterable, typing.Mapping):
+                for elem, count in self.normalize_counts(iterable).items():
+                    dict.__setitem__(self, elem, self.get(elem, 0) - count)
+            else:
+                for elem in iterable:
+                    key = self.normalize(elem)
+                    dict.__setitem__(self, key, self.get(key, 0) - 1)
+        if kwds:
+            self.subtract(kwds)
+
+    def __isub__(self, other: typing.Mapping[KeyT, int]) -> "_VersionedCounter":  # type: ignore[override]
+        self._version += 1
+        for elem, count in self.normalize_counts(other).items():
+            dict.__setitem__(self, elem, self.get(elem, 0) - count)
+        return self._keep_positive()
+
+    def __ior__(self, other: typing.Mapping[KeyT, int]) -> "_VersionedCounter":  # type: ignore[override]
+        self._version += 1
+        for elem, other_count in self.normalize_counts(other).items():
+            count = self.get(elem, 0)
+            if other_count > count:
+                dict.__setitem__(self, elem, other_count)
+        return self._keep_positive()
+
+    def __iand__(self, other: typing.Mapping[KeyT, int]) -> "_VersionedCounter":  # type: ignore[override]
+        self._version += 1
+        norm_other = self.normalize_counts(other)
+        for elem, count in self.items():
+            other_count = norm_other.get(elem, 0)
+            if other_count < count:
+                dict.__setitem__(self, elem, other_count)
+        return self._keep_positive()
+
     def _update_from_mapping(self, values: typing.Mapping[str, int]) -> None:
         """Add counts whose keys are already normalized, tracking the bulk operation just once."""
         self._version += 1
