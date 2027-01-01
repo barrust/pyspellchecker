@@ -979,6 +979,26 @@ class TestSpellChecker(unittest.TestCase):
         fr = SpellChecker(language="fr")
         self.assertEqual(fr.correction("E\u0301mission"), "Émission")
 
+    def test_candidates_recompose_after_edits(self):
+        """An edit can bring a base letter and combining mark back together."""
+        for distance, word in ((1, "cafex\u0301"), (2, "cafexx\u0301")):
+            with self.subTest(distance=distance):
+                spell = SpellChecker(language=None, distance=distance)
+                spell.word_frequency.load_words(["café"])
+                self.assertEqual(spell.candidates(word), {"café"})
+                self.assertEqual(spell.correction(word), "café")
+
+    def test_candidates_recompose_without_input_combining_class(self):
+        """A class-zero Hangul composition or alphabet mark can arise after an edit."""
+        for words, word, expected in (
+            (["가"], "\u1100x\u1161", "가"),
+            (["café", "x\u0301"], "cafex", "café"),
+        ):
+            with self.subTest(word=word):
+                spell = SpellChecker(language=None, distance=1)
+                spell.word_frequency.load_words(words)
+                self.assertEqual(spell.candidates(word), {expected})
+
     def test_nfd_unicode_word_frequency_mutations(self):
         """Test that WordFrequency normalizes NFD input on load, tokenize, pop, and remove."""
         for case_sensitive in (False, True):
