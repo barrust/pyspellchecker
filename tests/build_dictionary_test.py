@@ -12,6 +12,7 @@ sys.path.insert(0, SCRIPTS)
 
 import build_dictionary  # noqa: E402  (scripts/ is not a package)
 import extract_french_elisions  # noqa: E402
+import extract_french_ligatures  # noqa: E402
 
 
 class TestBuildDictionary(unittest.TestCase):
@@ -71,13 +72,14 @@ class TestBuildDictionary(unittest.TestCase):
                 ("include", ""),
                 ("reference", "l'\nj'\nécole\nest\naujourd'hui\n"),
                 ("elisions", "# comment\nl'école\n"),
+                ("ligatures", ""),
             ):
                 paths[name] = os.path.join(tmpdir, f"{name}.txt")
                 with open(paths[name], "w", encoding="utf-8") as fobj:
                     fobj.write(text)
             counts = {"l'école": 3, "aujourd'hui": 900, "est": 200, "l'xyz": 100, "j'était": 80}
             words = build_dictionary.clean_french(
-                counts, paths["exclude"], paths["include"], paths["reference"], paths["elisions"]
+                counts, paths["exclude"], paths["include"], paths["reference"], paths["elisions"], paths["ligatures"]
             )
         # an elided word in the list keeps its count, even below the minimum frequency; "aujourd'hui" is a
         # reference word and keeps its count too; other words with an apostrophe and bare prefixes are dropped
@@ -94,15 +96,43 @@ class TestBuildDictionary(unittest.TestCase):
                 ("include", ""),
                 ("reference", "peut-être\ndemi-\nav.\nl'\nman's\nheure\n"),
                 ("elisions", ""),
+                ("ligatures", ""),
             ):
                 paths[name] = os.path.join(tmpdir, f"{name}.txt")
                 with open(paths[name], "w", encoding="utf-8") as fobj:
                     fobj.write(text)
             counts = {"peut-être": 500, "heure": 400}
             words = build_dictionary.clean_french(
-                counts, paths["exclude"], paths["include"], paths["reference"], paths["elisions"]
+                counts, paths["exclude"], paths["include"], paths["reference"], paths["elisions"], paths["ligatures"]
             )
         self.assertEqual(words, {"peut-être": 500, "heure": 400})
+
+    def test_french_keeps_ligatures(self):
+        """French words spelled with "œ" in the ligature list are kept, with at least the minimum frequency."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {}
+            for name, text in (
+                ("exclude", ""),
+                ("include", ""),
+                ("reference", "coeur\nnoeud\nmoelle\n"),
+                ("elisions", ""),
+                ("ligatures", "# comment\ncœur\nnœud\n"),
+            ):
+                paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                with open(paths[name], "w", encoding="utf-8") as fobj:
+                    fobj.write(text)
+            counts = {"cœur": 900, "coeur": 800, "nœud": 3, "mœlle": 60}
+            words = build_dictionary.clean_french(
+                counts, paths["exclude"], paths["include"], paths["reference"], paths["elisions"], paths["ligatures"]
+            )
+        minimum = build_dictionary.MINIMUM_FREQUENCY
+        self.assertEqual(words, {"cœur": 900, "coeur": 800, "nœud": minimum, "noeud": minimum, "moelle": minimum})
+
+    def test_french_ligature_candidates(self):
+        """A ligature candidate is a corpus word with "œ" whose "oe" spelling is a kept word."""
+        counts = {"cœur": 9, "l'œil": 5, "mœlle": 4, "œuf": 3, "coeur": 8}
+        kept = {"coeur", "l'oeil", "moelle"}
+        self.assertEqual(extract_french_ligatures.candidate_ligatures(counts, kept), {"cœur", "l'œil", "mœlle"})
 
     def test_french_elision_candidates(self):
         """An elided word is a reference prefix and a reference word that starts with a vowel or an h."""

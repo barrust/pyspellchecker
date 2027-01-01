@@ -552,7 +552,9 @@ def clean_german(word_frequency, filepath_exclude, filepath_include, filepath_di
     return word_frequency
 
 
-def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_dictionary, filepath_elisions):
+def clean_french(
+    word_frequency, filepath_exclude, filepath_include, filepath_dictionary, filepath_elisions, filepath_ligatures
+):
     """Clean a French word frequency list.
 
     Args:
@@ -562,10 +564,14 @@ def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_di
         filepath_dictionary (str):
         filepath_elisions (str): The elided words to keep (l'école, c'est), from extract_french_elisions.py;
             they keep their counts, as each was checked against the reference word list and Hunspell
+        filepath_ligatures (str): The words spelled with "œ" to keep (cœur, l'œil), from extract_french_ligatures.py;
+            the reference word list spells them with "oe"
     """
     # the apostrophe and the hyphen are part of words such as "aujourd'hui", the elided "l'école" and "peut-être"
     letters = set("abcdefghijklmnopqrstuvwxyzéàèùâêîôûëïüÿçœæ'-")
     elisions = set(load_include_exclude(filepath_elisions))
+    ligatures = set(load_include_exclude(filepath_ligatures))
+    keep = elisions | ligatures
 
     # fix issues with words containing other characters
     invalid_chars = list()
@@ -590,7 +596,7 @@ def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_di
     # remove small numbers
     small_frequency = list()
     for key in word_frequency:
-        if word_frequency[key] <= MINIMUM_FREQUENCY and key not in elisions:
+        if word_frequency[key] <= MINIMUM_FREQUENCY and key not in keep:
             small_frequency.append(key)
     for misfit in small_frequency:
         word_frequency.pop(misfit)
@@ -600,7 +606,7 @@ def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_di
     dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
-        if word not in dictionary_words and word not in elisions:
+        if word not in dictionary_words and word not in keep:
             final_words_to_remove.append(word)
     for word in final_words_to_remove:
         word_frequency.pop(word)
@@ -610,6 +616,8 @@ def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_di
         # abbreviations ("av."); it keeps "l'école" in one piece, splits at hyphens and drops a trailing "."
         if word not in word_frequency and not word.endswith(("'", "-")) and "." not in word:
             word_frequency[word] = MINIMUM_FREQUENCY
+    for word in ligatures & word_frequency.keys():  # at least as common as a reference word
+        word_frequency[word] = max(word_frequency[word], MINIMUM_FREQUENCY)
 
     # remove flagged words, after the reference words are added so it can remove those too ("man's")
     for line in load_include_exclude(filepath_exclude):
@@ -1230,7 +1238,10 @@ if __name__ == "__main__":
     elif args.language == "fr":
         dict_path = os.path.abspath(f"{data_path}/levidromelist-dicts/french.txt")
         elisions_path = os.path.abspath(f"{data_path}/fr_elisions.txt")
-        word_frequency = clean_french(word_frequency, exclude_filepath, include_filepath, dict_path, elisions_path)
+        ligatures_path = os.path.abspath(f"{data_path}/fr_ligatures.txt")
+        word_frequency = clean_french(
+            word_frequency, exclude_filepath, include_filepath, dict_path, elisions_path, ligatures_path
+        )
     elif args.language == "pt":
         dict_path = os.path.abspath(f"{data_path}/levidromelist-dicts/portuguese.txt")
         word_frequency = clean_portuguese(word_frequency, exclude_filepath, include_filepath, dict_path)
