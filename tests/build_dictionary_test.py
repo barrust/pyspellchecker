@@ -110,6 +110,24 @@ class TestBuildDictionary(unittest.TestCase):
         counts = {"l'école": 9, "l'homme": 5, "j'des": 4, "l'ecole": 3, "qu'": 2, "aujourd'hui": 7, "c'est": 8}
         self.assertEqual(extract_french_elisions.candidate_elisions(counts, reference), {"l'école", "l'homme"})
 
+    def test_exclude_removes_reference_words(self):
+        """The exclude list also removes words that are in the reference word list."""
+        for clean in (
+            build_dictionary.clean_english,
+            build_dictionary.clean_spanish,
+            build_dictionary.clean_italian,
+            build_dictionary.clean_german,
+            build_dictionary.clean_portuguese,
+        ):
+            with self.subTest(clean=clean.__name__), tempfile.TemporaryDirectory() as tmpdir:
+                paths = {}
+                for name, text in (("exclude", "mesa\n"), ("include", ""), ("reference", "casa\nmesa\n")):
+                    paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                    with open(paths[name], "w", encoding="utf-8") as fobj:
+                        fobj.write(text)
+                words = clean({"casa": 500}, paths["exclude"], paths["include"], paths["reference"])
+                self.assertEqual(words, {"casa": 500})
+
     def test_dutch_skips_possessives(self):
         """Reference possessives such as "alex'" are not added: the tokenizer drops a trailing apostrophe."""
         with tempfile.TemporaryDirectory() as tmpdir:

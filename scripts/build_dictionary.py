@@ -285,11 +285,6 @@ def clean_english(word_frequency, filepath_exclude, filepath_include, filepath_d
     for misfit in small_frequency:
         word_frequency.pop(misfit)
 
-    # remove flagged misspellings
-    for line in load_include_exclude(filepath_exclude):
-        if line in word_frequency:
-            word_frequency.pop(line)
-
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
     dictionary_words = load_reference_words(filepath_dictionary, letters)
@@ -303,6 +298,11 @@ def clean_english(word_frequency, filepath_exclude, filepath_include, filepath_d
     for word in dictionary_words:
         if word not in word_frequency:
             word_frequency[word] = MINIMUM_FREQUENCY
+
+    # remove flagged words, after the reference words are added so it can remove those too
+    for line in load_include_exclude(filepath_exclude):
+        if line in word_frequency:
+            word_frequency.pop(line)
 
     # Add known missing words back in (ugh)
     for line in load_include_exclude(filepath_include):
@@ -388,11 +388,6 @@ def clean_spanish(word_frequency, filepath_exclude, filepath_include, filepath_d
     for misfit in small_frequency:
         word_frequency.pop(misfit)
 
-    # remove flagged misspellings
-    for line in load_include_exclude(filepath_exclude):
-        if line in word_frequency:
-            word_frequency.pop(line)
-
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
     dictionary_words = load_reference_words(filepath_dictionary, letters)
@@ -406,6 +401,11 @@ def clean_spanish(word_frequency, filepath_exclude, filepath_include, filepath_d
     for word in dictionary_words:
         if word not in word_frequency:
             word_frequency[word] = MINIMUM_FREQUENCY
+
+    # remove flagged words, after the reference words are added so it can remove those too
+    for line in load_include_exclude(filepath_exclude):
+        if line in word_frequency:
+            word_frequency.pop(line)
 
     # Add known missing words back in (ugh)
     for line in load_include_exclude(filepath_include):
@@ -440,11 +440,6 @@ def clean_italian(word_frequency, filepath_exclude, filepath_include, filepath_d
 
     # TODO: other possible fixes?
 
-    # remove flagged misspellings
-    for line in load_include_exclude(filepath_exclude):
-        if line in word_frequency:
-            word_frequency.pop(line)
-
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
     dictionary_words = load_reference_words(filepath_dictionary, letters)
@@ -458,6 +453,11 @@ def clean_italian(word_frequency, filepath_exclude, filepath_include, filepath_d
     for word in dictionary_words:
         if word not in word_frequency:
             word_frequency[word] = MINIMUM_FREQUENCY
+
+    # remove flagged words, after the reference words are added so it can remove those too
+    for line in load_include_exclude(filepath_exclude):
+        if line in word_frequency:
+            word_frequency.pop(line)
 
     # Add known missing words back in (ugh)
     for line in load_include_exclude(filepath_include):
@@ -507,11 +507,6 @@ def clean_german(word_frequency, filepath_exclude, filepath_include, filepath_di
     for misfit in small_frequency:
         word_frequency.pop(misfit)
 
-    # remove flagged misspellings
-    for line in load_include_exclude(filepath_exclude):
-        if line in word_frequency:
-            word_frequency.pop(line)
-
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
     dictionary_words = load_reference_words(filepath_dictionary, letters)
@@ -525,6 +520,11 @@ def clean_german(word_frequency, filepath_exclude, filepath_include, filepath_di
     for word in dictionary_words:
         if word not in word_frequency:
             word_frequency[word] = MINIMUM_FREQUENCY
+
+    # remove flagged words, after the reference words are added so it can remove those too
+    for line in load_include_exclude(filepath_exclude):
+        if line in word_frequency:
+            word_frequency.pop(line)
 
     # Add known missing words back in (ugh)
     for line in load_include_exclude(filepath_include):
@@ -648,11 +648,6 @@ def clean_portuguese(word_frequency, filepath_exclude, filepath_include, filepat
     for misfit in small_frequency:
         word_frequency.pop(misfit)
 
-    # remove flagged misspellings
-    for line in load_include_exclude(filepath_exclude):
-        if line in word_frequency:
-            word_frequency.pop(line)
-
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
     dictionary_words = load_reference_words(filepath_dictionary, letters)
@@ -666,6 +661,11 @@ def clean_portuguese(word_frequency, filepath_exclude, filepath_include, filepat
     for word in dictionary_words:
         if word not in word_frequency:
             word_frequency[word] = MINIMUM_FREQUENCY
+
+    # remove flagged words, after the reference words are added so it can remove those too
+    for line in load_include_exclude(filepath_exclude):
+        if line in word_frequency:
+            word_frequency.pop(line)
 
     # Add known missing words back in (ugh)
     for line in load_include_exclude(filepath_include):
@@ -1036,7 +1036,9 @@ def clean_dutch(word_frequency, filepath_exclude, filepath_include, filepath_dic
     for misfit in small_frequency:
         word_frequency.pop(misfit)
 
-    # remove flagged misspellings
+    # remove flagged words. Unlike the other languages, this runs before the reference words are added back, so
+    # an excluded reference word ("frans", "will") stays at the minimum frequency: nl_exclude.txt also lists valid
+    # Dutch words, and needs a Dutch speaker to review it before it can remove words from the reference list
     for line in load_include_exclude(filepath_exclude):
         if line in word_frequency:
             word_frequency.pop(line)
