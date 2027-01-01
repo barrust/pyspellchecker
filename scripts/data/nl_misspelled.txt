@@ -1,0 +1,5 @@
+# misspellings to remove from the Dutch dictionary, including words in the reference word list; each is rejected by
+# the Dutch Hunspell dictionary, which accepts the correct spelling
+verassing
+heef
+wanner

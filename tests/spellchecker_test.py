@@ -932,6 +932,34 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.correction("cœur"), "cœur")  # it gave "cour"
         self.assertNotIn("mœlle", spell)  # moelle never takes the ligature
 
+    def test_spanish_common_words(self):
+        """The Spanish dictionary has the conjugated, plural and accented forms, not only headwords"""
+        spell = SpellChecker(language="es")
+        words = spell.split_words("¿Qué hay? Tiene dos años, gracias. ¿Dónde están mis amigos? Vámonos, permítame.")
+        self.assertEqual(spell.unknown(words), set())
+        self.assertEqual(spell.correction("tiene"), "tiene")  # it gave "tizne"
+        self.assertEqual(spell.correction("reir"), "reír")  # a misspelling in the reference word list
+        self.assertEqual(spell.unknown(["sientate", "porfavor"]), {"sientate", "porfavor"})
+
+    def test_italian_common_words(self):
+        """The Italian dictionary has the common words its reference list lacks, and no English"""
+        spell = SpellChecker(language="it")
+        words = spell.split_words("Buongiorno, il poliziotto e la dottoressa sono qui. L'uomo c'è.")
+        self.assertEqual(spell.unknown(words), set())
+        self.assertNotIn("of", spell)
+
+    def test_dutch_common_words(self):
+        """The Dutch dictionary has words with diacritics and contractions (één, m'n), and no misspellings"""
+        spell = SpellChecker(language="nl")
+        words = spell.split_words("Ik heb m'n boek en z'n fiets, één patiënt, in feite, in hemelsnaam.")
+        self.assertEqual(spell.unknown(words), set())
+        self.assertEqual(spell.correction("verassing"), "verrassing")
+
+    def test_russian_prepositions(self):
+        """The Russian dictionary has the prepositions without a vowel (в, с, к)"""
+        spell = SpellChecker(language="ru")
+        self.assertEqual(spell.unknown(spell.split_words("Я был в доме с ним, к тебе.")), set())
+
     def test_dutch_possessives(self):
         """The Dutch dictionary has no possessives such as "alex'", which no tokenizer produces"""
         spell = SpellChecker(language="nl")

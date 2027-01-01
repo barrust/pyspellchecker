@@ -6,13 +6,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
 sys.path.insert(0, SCRIPTS)
 
+import audit_dictionary  # noqa: E402
 import build_dictionary  # noqa: E402  (scripts/ is not a package)
 import extract_french_elisions  # noqa: E402
 import extract_french_ligatures  # noqa: E402
+import extract_hunspell_words  # noqa: E402
 
 
 class TestBuildDictionary(unittest.TestCase):
@@ -139,6 +142,131 @@ class TestBuildDictionary(unittest.TestCase):
         reference = {"l'", "j'", "qu'", "école", "des", "homme", "aujourd'hui"}
         counts = {"l'école": 9, "l'homme": 5, "j'des": 4, "l'ecole": 3, "qu'": 2, "aujourd'hui": 7, "c'est": 8}
         self.assertEqual(extract_french_elisions.candidate_elisions(counts, reference), {"l'école", "l'homme"})
+
+    def test_spanish_keeps_accepted_words(self):
+        """Spanish corpus words in the accepted list are kept with their counts, like reference words."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {}
+            for name, text in (
+                ("exclude", ""),
+                ("include", ""),
+                ("reference", "tener\n"),
+                ("accepted", "# comment\ntiene\n"),
+            ):
+                paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                with open(paths[name], "w", encoding="utf-8") as fobj:
+                    fobj.write(text)
+            counts = {"tiene": 500, "tener": 400, "tienne": 60}
+            words = build_dictionary.clean_spanish(
+                counts, paths["exclude"], paths["include"], paths["reference"], paths["accepted"]
+            )
+        self.assertEqual(words, {"tiene": 500, "tener": 400})
+
+    def test_spanish_pronoun_spelling(self):
+        """A verb form with attached pronouns carries an accent when two or more syllables follow the stress."""
+        cases = {
+            ("permita", "permitame"): "permítame",
+            ("vamos", "vamonos"): "vámonos",
+            ("lleva", "llevatelo"): "llévatelo",
+            ("pon", "ponme"): "ponme",
+            ("recordar", "recordarle"): "recordarle",
+            ("sienta", "sientate"): "siéntate",
+        }
+        for (base, word), expected in cases.items():
+            with self.subTest(word=word):
+                self.assertEqual(extract_hunspell_words.pronoun_spelling(base, word), expected)
+        self.assertIsNone(extract_hunspell_words.pronoun_spelling("reír", "reirse"))  # a hiatus is left to Hunspell
+
+    def test_spanish_rule_bases(self):
+        """The bases a word can come from: a verb form without its pronouns, or a word without its diminutive."""
+        self.assertIn("permita", extract_hunspell_words.pronoun_bases("permítame"))
+        self.assertIn("vamos", extract_hunspell_words.pronoun_bases("vámonos"))
+        self.assertNotIn("car", extract_hunspell_words.pronoun_bases("carlos"))  # not a verb form
+        for word, base in (("amiguito", "amigo"), ("pobrecito", "pobre"), ("gatitos", "gatos"), ("lucecita", "luz")):
+            with self.subTest(word=word):
+                self.assertIn(base, extract_hunspell_words.diminutive_bases(word))
+
+    def test_spanish_accepted_through_rules(self):
+        """A word Hunspell rejects is kept when its base is a word and its accents are right, unless another
+        accenting of it is a word."""
+        valid = {"permita", "amigo", "vamos", "ex", "exo", "car"}
+        words = {"permítame", "permitame", "amiguito", "vámonos", "vamonos", "exito", "carlos"}
+        with mock.patch.object(extract_hunspell_words, "hunspell_accepts", lambda words, _: set(words) & valid):
+            found = extract_hunspell_words.accepted_through_rules(words, {"éxito"}, ["es_ES"])
+        self.assertEqual(found, {"permítame", "amiguito", "vámonos"})
+
+    def test_italian_keeps_accepted_words(self):
+        """Italian corpus words in the accepted list are kept with their counts, like reference words."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {}
+            for name, text in (
+                ("exclude", "of\n"),
+                ("include", ""),
+                ("reference", "polizia\nof\n"),
+                ("accepted", "poliziotto\n"),
+            ):
+                paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                with open(paths[name], "w", encoding="utf-8") as fobj:
+                    fobj.write(text)
+            counts = {"poliziotto": 900, "polizia": 800, "poliziottto": 60, "of": 500}
+            words = build_dictionary.clean_italian(
+                counts, paths["exclude"], paths["include"], paths["reference"], paths["accepted"]
+            )
+        self.assertEqual(words, {"poliziotto": 900, "polizia": 800})
+
+    def test_dutch_words(self):
+        """Dutch keeps words with diacritics and contractions with their counts, and removes misspellings, even
+        reference words."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {}
+            for name, text in (
+                ("exclude", ""),
+                ("include", ""),
+                ("reference", "één\npatiënt\nverassing\nverrassing\n"),
+                ("accepted", "m'n\nfeite\n"),
+                ("misspelled", "# comment\nverassing\n"),
+            ):
+                paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                with open(paths[name], "w", encoding="utf-8") as fobj:
+                    fobj.write(text)
+            counts = {
+                "één": 900,
+                "patiënt": 800,
+                "m'n": 700,
+                "feite": 600,
+                "verassing": 500,
+                "verrassing": 400,
+                "vóór": 300,
+            }
+            words = build_dictionary.clean_dutch(
+                counts, *(paths[name] for name in ("exclude", "include", "reference", "accepted", "misspelled"))
+            )
+        expected = {"één": 900, "patiënt": 800, "m'n": 700, "feite": 600, "verrassing": 400}
+        self.assertEqual(words, expected)
+
+    def test_dutch_emphasis(self):
+        """Dutch words with accents only for emphasis are left out; reference words with accents are kept."""
+        words = {"vóór", "zó", "één", "hemelsnaam", "m'n"}
+        kept = extract_hunspell_words.without_emphasis(words, {"één"})
+        self.assertEqual(kept, {"één", "hemelsnaam", "m'n"})
+
+    def test_russian_keeps_prepositions(self):
+        """Russian words without a vowel are removed, except prepositions and particles such as "в"."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {name: os.path.join(tmpdir, f"{name}.txt") for name in ("exclude", "include")}
+            for path in paths.values():
+                open(path, "w", encoding="utf-8").close()
+            counts = {"в": 900, "с": 800, "к": 700, "дом": 600, "днк": 500, "ч": 400}
+            words = build_dictionary.clean_russian(counts, paths["exclude"], paths["include"])
+        self.assertEqual(words, {"в": 900, "с": 800, "к": 700, "дом": 600})
+
+    def test_audit(self):
+        """The audit lists the dictionary words that are rejected and the frequent corpus words that are missing."""
+        dictionary = {"casa": 900, "cassa": 800, "xyz": 700}
+        corpus = {"casa": 9000, "case": 800, "qwe": 700, "rare": 10}
+        valid = {"casa", "cassa", "case", "rare"}
+        rejected, missing = audit_dictionary.audit(dictionary, corpus, lambda words: set(words) & valid)
+        self.assertEqual((rejected, missing), (["xyz"], ["case"]))
 
     def test_exclude_removes_reference_words(self):
         """The exclude list also removes words that are in the reference word list."""
