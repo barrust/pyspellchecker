@@ -22,6 +22,8 @@ from spellchecker.utils import (
     write_file,
 )
 
+_FIRST_COMBINING_MARK = "\u0300"  # edits using only characters below it never change under NFC
+
 
 class SpellChecker:
     """A simple spell checker based on the work by Peter Norvig.
@@ -305,12 +307,8 @@ class SpellChecker:
         replaces = [L + c + R[1:] for L, R in splits if R for c in letters]
         inserts = [L + c + R for L, R in splits for c in letters]
         edits = deletes + transposes + replaces + inserts
-        # Edits using only U+0000–U+02FF cannot introduce an NFC composition
-        # or change combining-mark order. This includes common Latin alphabets.
-        if max(tmp_word, default="") < "\u0300" and max(letters, default="") < "\u0300":
+        if max(tmp_word, default="") < _FIRST_COMBINING_MARK and max(letters, default="") < _FIRST_COMBINING_MARK:
             return set(edits)
-        # Even with NFC input, an edit can move a combining mark next to
-        # a new base letter. The fast dictionary lookups assume NFC keys.
         return {unicodedata.normalize("NFC", edit) for edit in edits}
 
     def edit_distance_2(self, word: KeyT) -> list[str]:

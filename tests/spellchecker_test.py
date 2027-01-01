@@ -3,11 +3,13 @@
 import copy
 import os
 import tempfile
+import unicodedata
 import unittest
 from collections import Counter
 from pathlib import Path
 
 from spellchecker import SpellChecker, WordFrequency
+from spellchecker.spellchecker import _FIRST_COMBINING_MARK
 
 
 class TestSpellChecker(unittest.TestCase):
@@ -998,6 +1000,13 @@ class TestSpellChecker(unittest.TestCase):
                 spell = SpellChecker(language=None, distance=1)
                 spell.word_frequency.load_words(words)
                 self.assertEqual(spell.candidates(word), {expected})
+
+    def test_nfc_fast_path_cutoff(self):
+        """No character below the first combining mark, or pair of them, changes under NFC"""
+        low = [chr(i) for i in range(ord(_FIRST_COMBINING_MARK))]
+        self.assertFalse([c for c in low if unicodedata.combining(c) or not unicodedata.is_normalized("NFC", c)])
+        self.assertFalse([a + b for a in low for b in low if not unicodedata.is_normalized("NFC", a + b)])
+        self.assertEqual(unicodedata.normalize("NFC", "e" + _FIRST_COMBINING_MARK), "è")
 
     def test_nfd_unicode_word_frequency_mutations(self):
         """Test that WordFrequency normalizes NFD input on load, tokenize, pop, and remove."""
