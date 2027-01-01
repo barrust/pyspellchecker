@@ -11,6 +11,7 @@ from unittest import mock
 SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
 sys.path.insert(0, SCRIPTS)
 
+import audit_dictionary  # noqa: E402
 import build_dictionary  # noqa: E402  (scripts/ is not a package)
 import extract_french_elisions  # noqa: E402
 import extract_french_ligatures  # noqa: E402
@@ -258,6 +259,14 @@ class TestBuildDictionary(unittest.TestCase):
             counts = {"в": 900, "с": 800, "к": 700, "дом": 600, "днк": 500, "ч": 400}
             words = build_dictionary.clean_russian(counts, paths["exclude"], paths["include"])
         self.assertEqual(words, {"в": 900, "с": 800, "к": 700, "дом": 600})
+
+    def test_audit(self):
+        """The audit lists the dictionary words that are rejected and the frequent corpus words that are missing."""
+        dictionary = {"casa": 900, "cassa": 800, "xyz": 700}
+        corpus = {"casa": 9000, "case": 800, "qwe": 700, "rare": 10}
+        valid = {"casa", "cassa", "case", "rare"}
+        rejected, missing = audit_dictionary.audit(dictionary, corpus, lambda words: set(words) & valid)
+        self.assertEqual((rejected, missing), (["xyz"], ["case"]))
 
     def test_exclude_removes_reference_words(self):
         """The exclude list also removes words that are in the reference word list."""
