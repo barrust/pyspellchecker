@@ -909,6 +909,19 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.correction("EMISSION"), "émission")
         self.assertEqual(spell.correction("Émission"), "Émission")
 
+    def test_french_elided_words(self):
+        """The French dictionary has the elided words the tokenizer keeps whole (l'école, qu'il)"""
+        spell = SpellChecker(language="fr")
+        words = spell.split_words("Aujourd'hui, c'est l'école qu'il préfère, j'ai dit d'accord.")
+        self.assertEqual(spell.unknown(words), set())
+        self.assertEqual(spell.correction("l'ecole"), "l'école")
+        self.assertEqual(spell.correction("qu'il"), "qu'il")
+        self.assertNotIn("l'", spell)  # an elided prefix is not a word on its own
+        self.assertEqual(spell.unknown(["j'était"]), {"j'était"})  # it is j'étais
+        # abbreviations and word prefixes are never produced by the tokenizer, nor suggested
+        self.assertNotIn("av.", spell)
+        self.assertNotEqual(spell.correction("pseudoo"), "pseudo-")
+
     def test_dutch_possessives(self):
         """The Dutch dictionary has no possessives such as "alex'", which no tokenizer produces"""
         spell = SpellChecker(language="nl")

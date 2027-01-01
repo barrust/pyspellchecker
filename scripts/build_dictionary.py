@@ -6,18 +6,18 @@ Desc:   A script to automate the building of multiple dictionaries based on
         suitable text file is obtained. It can also be run on a previously
         generated word frequency list to remove known problem areas.
 Author: Tyler Barrus
-Notes:  The original inputs are from OpenSubtitles (http://opus.nlpl.eu/OpenSubtitles2018.php):
-        English Input:    http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.en.gz
-        Spanish Input:    http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.es.gz
-        German Input:     http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.de.gz
-        French Input:     http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.fr.gz
-        Portuguese Input: http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.pt.gz
-        Russian Input:    http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.ru.gz
-        Arabic Input:     http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.ar.gz
-        Basque Input:     http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.eu.gz
+Notes:  The original inputs are from OpenSubtitles (https://opus.nlpl.eu/legacy/OpenSubtitles-v2018.php):
+        English Input:    https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/en.txt.gz
+        Spanish Input:    https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/es.txt.gz
+        German Input:     https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/de.txt.gz
+        French Input:     https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/fr.txt.gz
+        Portuguese Input: https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/pt.txt.gz
+        Russian Input:    https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/ru.txt.gz
+        Arabic Input:     https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/ar.txt.gz
+        Basque Input:     https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/eu.txt.gz
         Latvian Input:    https://huggingface.co/datasets/RaivisDejus/latvian-text
-        Dutch Input:      http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.nl.gz
-        Italian Input:    http://opus.nlpl.eu/download.php?f=OpenSubtitles/v2018/mono/OpenSubtitles.raw.it.gz
+        Dutch Input:      https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/nl.txt.gz
+        Italian Input:    https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/it.txt.gz
         Persian Input:    https://drive.google.com/open?id=1mBeSSrEnajB2qxYs67tQbEDWmpRMZ0U0
 Requirements:
         The script requires more than the standard library to run in its
@@ -536,15 +536,20 @@ def clean_german(word_frequency, filepath_exclude, filepath_include, filepath_di
     return word_frequency
 
 
-def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_dictionary):
+def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_dictionary, filepath_elisions):
     """Clean a French word frequency list.
 
     Args:
         word_frequency (Counter):
         filepath_exclude (str):
         filepath_include (str):
+        filepath_dictionary (str):
+        filepath_elisions (str): The elided words to keep (l'école, c'est), from extract_french_elisions.py;
+            they keep their counts, as each was checked against the reference word list and Hunspell
     """
-    letters = set("abcdefghijklmnopqrstuvwxyzéàèùâêîôûëïüÿçœæ")
+    # the apostrophe and the hyphen are part of words such as "aujourd'hui", the elided "l'école" and "peut-être"
+    letters = set("abcdefghijklmnopqrstuvwxyzéàèùâêîôûëïüÿçœæ'-")
+    elisions = set(load_include_exclude(filepath_elisions))
 
     # fix issues with words containing other characters
     invalid_chars = list()
@@ -569,29 +574,31 @@ def clean_french(word_frequency, filepath_exclude, filepath_include, filepath_di
     # remove small numbers
     small_frequency = list()
     for key in word_frequency:
-        if word_frequency[key] <= MINIMUM_FREQUENCY:
+        if word_frequency[key] <= MINIMUM_FREQUENCY and key not in elisions:
             small_frequency.append(key)
     for misfit in small_frequency:
         word_frequency.pop(misfit)
-
-    # remove flagged misspellings
-    for line in load_include_exclude(filepath_exclude):
-        if line in word_frequency:
-            word_frequency.pop(line)
 
     # Use a dictionary to clean up everything else...
     final_words_to_remove = []
     dictionary_words = load_reference_words(filepath_dictionary, letters)
 
     for word in word_frequency:
-        if word not in dictionary_words:
+        if word not in dictionary_words and word not in elisions:
             final_words_to_remove.append(word)
     for word in final_words_to_remove:
         word_frequency.pop(word)
 
     for word in dictionary_words:
-        if word not in word_frequency:
+        # forms the tokenizer never produces as written: elided prefixes ("l'"), word prefixes ("demi-") and
+        # abbreviations ("av."); it keeps "l'école" in one piece, splits at hyphens and drops a trailing "."
+        if word not in word_frequency and not word.endswith(("'", "-")) and "." not in word:
             word_frequency[word] = MINIMUM_FREQUENCY
+
+    # remove flagged words, after the reference words are added so it can remove those too ("man's")
+    for line in load_include_exclude(filepath_exclude):
+        if line in word_frequency:
+            word_frequency.pop(line)
 
     # Add known missing words back in (ugh)
     for line in load_include_exclude(filepath_include):
@@ -1199,7 +1206,8 @@ if __name__ == "__main__":
         word_frequency = clean_german(word_frequency, exclude_filepath, include_filepath, dict_path)
     elif args.language == "fr":
         dict_path = os.path.abspath(f"{data_path}/levidromelist-dicts/french.txt")
-        word_frequency = clean_french(word_frequency, exclude_filepath, include_filepath, dict_path)
+        elisions_path = os.path.abspath(f"{data_path}/fr_elisions.txt")
+        word_frequency = clean_french(word_frequency, exclude_filepath, include_filepath, dict_path, elisions_path)
     elif args.language == "pt":
         dict_path = os.path.abspath(f"{data_path}/levidromelist-dicts/portuguese.txt")
         word_frequency = clean_portuguese(word_frequency, exclude_filepath, include_filepath, dict_path)
