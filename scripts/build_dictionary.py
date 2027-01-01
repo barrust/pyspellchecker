@@ -92,6 +92,22 @@ def load_reference_words(filepath, letters):
     return words
 
 
+def use_corpus_counts(word_frequency, corpus, filepath_include):
+    """Give the include list's words their corpus counts, where the corpus has a higher count.
+
+    A cleaning step can remove a word that the include list then adds back at the minimum frequency, such as
+    "po" (from "un po'") in Italian or "patiënt" in Dutch.
+
+    Args:
+        word_frequency (dict): The cleaned word frequency
+        corpus (dict): The word frequency before cleaning
+        filepath_include (str): The include list
+    """
+    for word in load_include_exclude(filepath_include):
+        if word in word_frequency and corpus.get(word, 0) > word_frequency[word]:
+            word_frequency[word] = corpus[word]
+
+
 def _is_damaged(word):
     """Return True if the word contains U+FFFD or a control character (Unicode category Cc)."""
     return any(char == "\ufffd" or unicodedata.category(char) == "Cc" for char in word)
@@ -1198,6 +1214,7 @@ if __name__ == "__main__":
             pass
 
     # clean up the dictionary
+    corpus_counts = dict(word_frequency)
     if args.language == "en":
         dict_path = os.path.abspath(f"{data_path}/levidromelist-dicts/american-english-large.txt")
         word_frequency = clean_english(word_frequency, exclude_filepath, include_filepath, dict_path)
@@ -1230,6 +1247,8 @@ if __name__ == "__main__":
         word_frequency = clean_dutch(word_frequency, exclude_filepath, include_filepath, dict_path)
     elif args.language == "fa":
         word_frequency = clean_persian(word_frequency, exclude_filepath, include_filepath)
+
+    use_corpus_counts(word_frequency, corpus_counts, include_filepath)
 
     # export word frequency for review!
     word_frequency_path = os.path.join(script_path, f"{args.language}.json")

@@ -128,6 +128,17 @@ class TestBuildDictionary(unittest.TestCase):
                 words = clean({"casa": 500}, paths["exclude"], paths["include"], paths["reference"])
                 self.assertEqual(words, {"casa": 500})
 
+    def test_include_words_keep_corpus_counts(self):
+        """Include list words get their corpus counts when the corpus has a higher one."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "it_include.txt")
+            with open(path, "w", encoding="utf-8") as fobj:
+                fobj.write("# comment\npo\nbe\nnuova\n")
+            words = {"po": 50, "be": 50, "nuova": 50, "casa": 900}
+            build_dictionary.use_corpus_counts(words, {"po": 690607, "be": 22, "casa": 1000}, path)
+        # po gets its corpus count; be keeps the higher count; nuova is not in the corpus; casa is not included
+        self.assertEqual(words, {"po": 690607, "be": 50, "nuova": 50, "casa": 900})
+
     def test_dutch_skips_possessives(self):
         """Dutch forms the tokenizer never produces ("alex'", "a.u.b.", "'s-gravenhage") are left out."""
         with tempfile.TemporaryDirectory() as tmpdir:
