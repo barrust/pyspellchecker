@@ -6,12 +6,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
 sys.path.insert(0, SCRIPTS)
 
 import build_dictionary  # noqa: E402  (scripts/ is not a package)
 import extract_french_elisions  # noqa: E402
+import extract_spanish_words  # noqa: E402
 
 
 class TestBuildDictionary(unittest.TestCase):
@@ -109,6 +111,58 @@ class TestBuildDictionary(unittest.TestCase):
         reference = {"l'", "j'", "qu'", "école", "des", "homme", "aujourd'hui"}
         counts = {"l'école": 9, "l'homme": 5, "j'des": 4, "l'ecole": 3, "qu'": 2, "aujourd'hui": 7, "c'est": 8}
         self.assertEqual(extract_french_elisions.candidate_elisions(counts, reference), {"l'école", "l'homme"})
+
+    def test_spanish_keeps_accepted_words(self):
+        """Spanish corpus words in the accepted list are kept with their counts, like reference words."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {}
+            for name, text in (
+                ("exclude", ""),
+                ("include", ""),
+                ("reference", "tener\n"),
+                ("accepted", "# comment\ntiene\n"),
+            ):
+                paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                with open(paths[name], "w", encoding="utf-8") as fobj:
+                    fobj.write(text)
+            counts = {"tiene": 500, "tener": 400, "tienne": 60}
+            words = build_dictionary.clean_spanish(
+                counts, paths["exclude"], paths["include"], paths["reference"], paths["accepted"]
+            )
+        self.assertEqual(words, {"tiene": 500, "tener": 400})
+
+    def test_spanish_pronoun_spelling(self):
+        """A verb form with attached pronouns carries an accent when two or more syllables follow the stress."""
+        cases = {
+            ("permita", "permitame"): "permítame",
+            ("vamos", "vamonos"): "vámonos",
+            ("lleva", "llevatelo"): "llévatelo",
+            ("pon", "ponme"): "ponme",
+            ("recordar", "recordarle"): "recordarle",
+            ("sienta", "sientate"): "siéntate",
+        }
+        for (base, word), expected in cases.items():
+            with self.subTest(word=word):
+                self.assertEqual(extract_spanish_words.pronoun_spelling(base, word), expected)
+        self.assertIsNone(extract_spanish_words.pronoun_spelling("reír", "reirse"))  # a hiatus is left to Hunspell
+
+    def test_spanish_rule_bases(self):
+        """The bases a word can come from: a verb form without its pronouns, or a word without its diminutive."""
+        self.assertIn("permita", extract_spanish_words.pronoun_bases("permítame"))
+        self.assertIn("vamos", extract_spanish_words.pronoun_bases("vámonos"))
+        self.assertNotIn("car", extract_spanish_words.pronoun_bases("carlos"))  # not a verb form
+        for word, base in (("amiguito", "amigo"), ("pobrecito", "pobre"), ("gatitos", "gatos"), ("lucecita", "luz")):
+            with self.subTest(word=word):
+                self.assertIn(base, extract_spanish_words.diminutive_bases(word))
+
+    def test_spanish_accepted_through_rules(self):
+        """A word Hunspell rejects is kept when its base is a word and its accents are right, unless another
+        accenting of it is a word."""
+        valid = {"permita", "amigo", "vamos", "ex", "exo", "car"}
+        words = {"permítame", "permitame", "amiguito", "vámonos", "vamonos", "exito", "carlos"}
+        with mock.patch.object(extract_spanish_words, "hunspell_accepts", lambda words, _: set(words) & valid):
+            found = extract_spanish_words.accepted_through_rules(words, {"éxito"}, ["es_ES"])
+        self.assertEqual(found, {"permítame", "amiguito", "vámonos"})
 
     def test_exclude_removes_reference_words(self):
         """The exclude list also removes words that are in the reference word list."""

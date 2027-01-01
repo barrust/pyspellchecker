@@ -924,6 +924,15 @@ class TestSpellChecker(unittest.TestCase):
         self.assertNotIn("av.", spell)
         self.assertNotEqual(spell.correction("pseudoo"), "pseudo-")
 
+    def test_spanish_common_words(self):
+        """The Spanish dictionary has the conjugated, plural and accented forms, not only headwords"""
+        spell = SpellChecker(language="es")
+        words = spell.split_words("¿Qué hay? Tiene dos años, gracias. ¿Dónde están mis amigos? Vámonos, permítame.")
+        self.assertEqual(spell.unknown(words), set())
+        self.assertEqual(spell.correction("tiene"), "tiene")  # it gave "tizne"
+        self.assertEqual(spell.correction("reir"), "reír")  # a misspelling in the reference word list
+        self.assertEqual(spell.unknown(["sientate", "porfavor"]), {"sientate", "porfavor"})
+
     def test_dutch_possessives(self):
         """The Dutch dictionary has no possessives such as "alex'", which no tokenizer produces"""
         spell = SpellChecker(language="nl")

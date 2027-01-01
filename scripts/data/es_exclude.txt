@@ -4,3 +4,31 @@ action
 actions
 addiction
 addition
+# misspellings of dice and of words in the reference word list, which has wrong accents (reir is reír); each
+# is rejected by the Spanish Hunspell dictionary, which accepts the correct spelling
+dise
+reir
+sonreir
+hazmerreir
+dolar
+orgia
+encia
+brios
+artica
+elegia
+mostro
+pidén
+cenícero
+táller
+ábrigo
+háber
+camá
+fúsil
+pentágrama
+lastímero
+lastímera
+ámago
+cómite
+avés
+debó
+alemanés
