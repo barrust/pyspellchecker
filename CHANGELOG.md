@@ -6,6 +6,7 @@
 * French dictionary: add 138 words spelled with `œ`, such as `cœur`, `sœur` and `l'œil`, with their real frequencies; the reference word list spells them with `oe`, so the build dropped the usual spelling and `cœur` was corrected to `cour`. Each word was checked against the French Hunspell dictionary (`scripts/extract_french_ligatures.py`); the `oe` spellings stay
 * Spanish dictionary: include more conjugations, plurals and accented forms (`tiene`, `qué`, `años`), checked against the Spanish Hunspell dictionaries, and remove 25 misspellings such as `reir` and `dolar`
 * Italian dictionary: include about 28,900 common words its reference list lacks (`poliziotto`, `buongiorno`), checked against the Italian Hunspell dictionary, and remove English words such as `of` and `is`
+* Dutch dictionary: include `één`, `m'n` and other words with diacritics or apostrophes, which the build dropped, and remove four misspellings such as `verassing`
 * Russian dictionary: include the prepositions `в`, `с` and `к`, which the build dropped for having no vowel
 * Dictionary build script: update the OpenSubtitles download links, which no longer worked
 * Dictionary build script: the French exclude list can remove words from the reference word list (they were added back afterwards)

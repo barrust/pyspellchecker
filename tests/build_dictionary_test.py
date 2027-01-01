@@ -213,6 +213,42 @@ class TestBuildDictionary(unittest.TestCase):
             )
         self.assertEqual(words, {"poliziotto": 900, "polizia": 800})
 
+    def test_dutch_words(self):
+        """Dutch keeps words with diacritics and contractions with their counts, and removes misspellings, even
+        reference words."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = {}
+            for name, text in (
+                ("exclude", ""),
+                ("include", ""),
+                ("reference", "één\npatiënt\nverassing\nverrassing\n"),
+                ("accepted", "m'n\nfeite\n"),
+                ("misspelled", "# comment\nverassing\n"),
+            ):
+                paths[name] = os.path.join(tmpdir, f"{name}.txt")
+                with open(paths[name], "w", encoding="utf-8") as fobj:
+                    fobj.write(text)
+            counts = {
+                "één": 900,
+                "patiënt": 800,
+                "m'n": 700,
+                "feite": 600,
+                "verassing": 500,
+                "verrassing": 400,
+                "vóór": 300,
+            }
+            words = build_dictionary.clean_dutch(
+                counts, *(paths[name] for name in ("exclude", "include", "reference", "accepted", "misspelled"))
+            )
+        expected = {"één": 900, "patiënt": 800, "m'n": 700, "feite": 600, "verrassing": 400}
+        self.assertEqual(words, expected)
+
+    def test_dutch_emphasis(self):
+        """Dutch words with accents only for emphasis are left out; reference words with accents are kept."""
+        words = {"vóór", "zó", "één", "hemelsnaam", "m'n"}
+        kept = extract_hunspell_words.without_emphasis(words, {"één"})
+        self.assertEqual(kept, {"één", "hemelsnaam", "m'n"})
+
     def test_russian_keeps_prepositions(self):
         """Russian words without a vowel are removed, except prepositions and particles such as "в"."""
         with tempfile.TemporaryDirectory() as tmpdir:

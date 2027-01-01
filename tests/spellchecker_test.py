@@ -948,6 +948,13 @@ class TestSpellChecker(unittest.TestCase):
         self.assertEqual(spell.unknown(words), set())
         self.assertNotIn("of", spell)
 
+    def test_dutch_common_words(self):
+        """The Dutch dictionary has words with diacritics and contractions (één, m'n), and no misspellings"""
+        spell = SpellChecker(language="nl")
+        words = spell.split_words("Ik heb m'n boek en z'n fiets, één patiënt, in feite, in hemelsnaam.")
+        self.assertEqual(spell.unknown(words), set())
+        self.assertEqual(spell.correction("verassing"), "verrassing")
+
     def test_russian_prepositions(self):
         """The Russian dictionary has the prepositions without a vowel (в, с, к)"""
         spell = SpellChecker(language="ru")
