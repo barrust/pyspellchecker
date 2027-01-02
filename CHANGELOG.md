@@ -1,21 +1,29 @@
 # pyspellchecker
 
-## Unreleased
+## Version 0.9.3
 
-* French dictionary: add about 39,700 elided words such as `c'est`, `l'école` and `qu'il` with their real frequencies; the build dropped every word containing an apostrophe, so most French sentences had unknown words. Forms no tokenizer produces are removed: the elided prefixes on their own (`l'`, `qu'`), word prefixes (`demi-`) and abbreviations (`av.`), as well as the English `man's` and `traveller's`; `quelqu'un`, `aujourd'hui` and 482 hyphenated words such as `peut-être` get their real frequencies. Each word was checked against the reference word list and the French Hunspell dictionary (`scripts/extract_french_elisions.py`); see [PR 229](https://github.com/barrust/pyspellchecker/pull/229) for the report; thanks [@leocarboo](https://github.com/leocarboo)
-* French dictionary: add 138 words spelled with `œ`, such as `cœur`, `sœur` and `l'œil`, with their real frequencies; the reference word list spells them with `oe`, so the build dropped the usual spelling and `cœur` was corrected to `cour`. Each word was checked against the French Hunspell dictionary (`scripts/extract_french_ligatures.py`); the `oe` spellings stay
-* Spanish dictionary: include more conjugations, plurals and accented forms (`tiene`, `qué`, `años`), checked against the Spanish Hunspell dictionaries, and remove 25 misspellings such as `reir` and `dolar`
-* Italian dictionary: include about 28,900 common words its reference list lacks (`poliziotto`, `buongiorno`), checked against the Italian Hunspell dictionary, and remove English words such as `of` and `is`
-* Dutch dictionary: include `één`, `m'n` and other words with diacritics or apostrophes, which the build dropped, and remove four misspellings such as `verassing`
-* Russian dictionary: include the prepositions `в`, `с` and `к`, which the build dropped for having no vowel
-* Dictionary build script: update the OpenSubtitles download links, which no longer worked
-* Dictionary build script: the French exclude list can remove words from the reference word list (they were added back afterwards)
-* Dutch dictionary: remove 450 possessives of names such as `alex'`; no tokenizer produces a word ending in an apostrophe (`Alex' boek` gives `Alex`, which is in the dictionary), so they could never match, and the search suggested them as corrections (`jesus` gave `jesus'`)
-* Dictionary build script: the exclude lists can remove words from the reference word lists (they were added back afterwards); English loses 86 excluded words such as `accidently` and `altho`. Dutch keeps the old order until its exclude list, which also lists valid Dutch words, is reviewed by a Dutch speaker
-* Dictionary build script: words in the include lists get their corpus frequencies instead of the minimum frequency when the corpus has them (Spanish `unidos`, Dutch `patiënt`, Italian `vincent`)
-* Dutch dictionary: remove 202 forms the tokenizer never produces, such as abbreviations (`a.u.b.`) and words starting with an apostrophe (`'s-gravenhage`)
-* Italian dictionary: add `po`, `be` and `mo`, written with a final apostrophe (`un po'`) that the tokenizer drops
-* Arabic and Basque dictionaries: remove a run-together subtitle credit and a run-together phrase
+* Fixes:
+  * `correction()` returns the same word in every run when candidates tie on frequency (a regression since 0.8.4); see [PR 231](https://github.com/barrust/pyspellchecker/pull/231); thanks [@bulbshalb23](https://github.com/bulbshalb23)
+  * Corrections find words where an edit brings an accent, or Hangul jamo, back together with a letter (`cafex́` → `café`); see [PR 233](https://github.com/barrust/pyspellchecker/pull/233); thanks [@linhongyu510](https://github.com/linhongyu510)
+  * In-place changes to `word_frequency.dictionary` (`subtract`, `+=`, `-=`, `|=`, `&=` and, on Python 3.15, `^=`) normalize their keys like its other methods; they overwrote or deleted words; see [PR 238](https://github.com/barrust/pyspellchecker/pull/238); thanks [@hersh11](https://github.com/hersh11)
+* Dictionaries:
+  * French dictionary: add about 39,700 elided words such as `c'est`, `l'école` and `qu'il` with their real frequencies; the build dropped every word containing an apostrophe, so most French sentences had unknown words. Forms no tokenizer produces are removed: the elided prefixes on their own (`l'`, `qu'`), word prefixes (`demi-`) and abbreviations (`av.`), as well as the English `man's` and `traveller's`; `quelqu'un`, `aujourd'hui` and 482 hyphenated words such as `peut-être` get their real frequencies. Each word was checked against the reference word list and the French Hunspell dictionary (`scripts/extract_french_elisions.py`); see [PR 230](https://github.com/barrust/pyspellchecker/pull/230), and [PR 229](https://github.com/barrust/pyspellchecker/pull/229) for the report; thanks [@leocarboo](https://github.com/leocarboo)
+  * French dictionary: add 138 words spelled with `œ`, such as `cœur`, `sœur` and `l'œil`, with their real frequencies; the reference word list spells them with `oe`, so the build dropped the usual spelling and `cœur` was corrected to `cour`. Each word was checked against the French Hunspell dictionary (`scripts/extract_french_ligatures.py`); the `oe` spellings stay; see [PR 237](https://github.com/barrust/pyspellchecker/pull/237)
+  * Spanish dictionary: include more conjugations, plurals and accented forms (`tiene`, `qué`, `años`), checked against the Spanish Hunspell dictionaries, and remove 25 misspellings such as `reir` and `dolar`; see [PR 239](https://github.com/barrust/pyspellchecker/pull/239)
+  * Italian dictionary: include about 28,900 common words its reference list lacks (`poliziotto`, `buongiorno`), checked against the Italian Hunspell dictionary, and remove English words such as `of` and `is`; see [PR 239](https://github.com/barrust/pyspellchecker/pull/239)
+  * Italian dictionary: add `po`, `be` and `mo`, written with a final apostrophe (`un po'`) that the tokenizer drops; see [PR 235](https://github.com/barrust/pyspellchecker/pull/235)
+  * Dutch dictionary: include `één`, `m'n` and other words with diacritics or apostrophes, which the build dropped, and remove four misspellings such as `verassing`; see [PR 239](https://github.com/barrust/pyspellchecker/pull/239)
+  * Dutch dictionary: remove 450 possessives of names such as `alex'`; no tokenizer produces a word ending in an apostrophe (`Alex' boek` gives `Alex`, which is in the dictionary), so they could never match, and the search suggested them as corrections (`jesus` gave `jesus'`); see [PR 234](https://github.com/barrust/pyspellchecker/pull/234)
+  * Dutch dictionary: remove 202 forms the tokenizer never produces, such as abbreviations (`a.u.b.`) and words starting with an apostrophe (`'s-gravenhage`); see [PR 235](https://github.com/barrust/pyspellchecker/pull/235)
+  * Russian dictionary: include the prepositions `в`, `с` and `к`, which the build dropped for having no vowel; see [PR 239](https://github.com/barrust/pyspellchecker/pull/239)
+  * Arabic and Basque dictionaries: remove a run-together subtitle credit and a run-together phrase; see [PR 235](https://github.com/barrust/pyspellchecker/pull/235)
+* Dictionary build script:
+  * Update the OpenSubtitles download links, which no longer worked; see [PR 230](https://github.com/barrust/pyspellchecker/pull/230)
+  * The exclude lists can remove words from the reference word lists (they were added back afterwards); English loses 86 excluded words such as `accidently` and `altho`. Dutch keeps the old order until its exclude list, which also lists valid Dutch words, is reviewed by a Dutch speaker; see [PR 230](https://github.com/barrust/pyspellchecker/pull/230) and [PR 235](https://github.com/barrust/pyspellchecker/pull/235)
+  * Words in the include lists get their corpus frequencies instead of the minimum frequency when the corpus has them (Spanish `unidos`, Dutch `patiënt`, Italian `vincent`); see [PR 235](https://github.com/barrust/pyspellchecker/pull/235)
+  * Add `scripts/audit_dictionary.py`, which checks a dictionary against a Hunspell dictionary for its language; see [PR 239](https://github.com/barrust/pyspellchecker/pull/239)
+* Documentation:
+  * The README credits the sources of the reference word lists ([PR 232](https://github.com/barrust/pyspellchecker/pull/232)) and of the Hunspell dictionaries used to check words ([PR 230](https://github.com/barrust/pyspellchecker/pull/230), [PR 237](https://github.com/barrust/pyspellchecker/pull/237) and [PR 239](https://github.com/barrust/pyspellchecker/pull/239))
 
 ## Version 0.9.2
 
