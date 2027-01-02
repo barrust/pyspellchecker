@@ -98,6 +98,12 @@ class _VersionedCounter(Counter[str]):
         if kwds:
             self.subtract(kwds)
 
+    def __iadd__(self, other: typing.Mapping[KeyT, int]) -> "_VersionedCounter":  # type: ignore[override]
+        self._version += 1
+        for elem, count in self.normalize_counts(other).items():
+            dict.__setitem__(self, elem, self.get(elem, 0) + count)
+        return self._keep_positive()
+
     def __isub__(self, other: typing.Mapping[KeyT, int]) -> "_VersionedCounter":  # type: ignore[override]
         self._version += 1
         for elem, count in self.normalize_counts(other).items():
@@ -120,6 +126,18 @@ class _VersionedCounter(Counter[str]):
             if other_count < count:
                 dict.__setitem__(self, elem, other_count)
         return self._keep_positive()
+
+    if hasattr(Counter, "__ixor__"):  # added to Counter in Python 3.15
+
+        def __ixor__(self, other: typing.Mapping[KeyT, int]) -> "_VersionedCounter":
+            self._version += 1
+            counts = self.normalize_counts(other)
+            for elem, count in self.items():
+                dict.__setitem__(self, elem, abs(count - counts.get(elem, 0)))
+            for elem, count in counts.items():
+                if elem not in self:
+                    dict.__setitem__(self, elem, abs(count))
+            return self._keep_positive()
 
     def _update_from_mapping(self, values: typing.Mapping[str, int]) -> None:
         """Add counts whose keys are already normalized, tracking the bulk operation just once."""

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from spellchecker import SpellChecker, WordFrequency
 from spellchecker.spellchecker import _FIRST_COMBINING_MARK
+from spellchecker.utils import _VersionedCounter
 
 
 class TestSpellChecker(unittest.TestCase):
@@ -1072,15 +1073,21 @@ class TestSpellChecker(unittest.TestCase):
         self.assertNotIn("paris", sensitive.word_frequency)
 
     def test_bulk_counter_methods_normalize_keys(self):
-        """subtract, -=, |=, and &= normalize keys instead of corrupting existing entries."""
+        """subtract, +=, -=, |=, &=, and (on 3.15+) ^= normalize keys instead of corrupting existing entries."""
         cases = (
             ("subtract_dict", lambda d: d.subtract({"CAT": 1}), {"cat": 1, "dog": 1}),
             ("subtract_list", lambda d: d.subtract(["CAT"]), {"cat": 1, "dog": 1}),
             ("subtract_kwargs", lambda d: d.subtract(CAT=1), {"cat": 1, "dog": 1}),
+            ("iadd", lambda d: d.__iadd__(Counter({"CAT": 1})), {"cat": 3, "dog": 1}),
             ("isub", lambda d: d.__isub__(Counter({"CAT": 1})), {"cat": 1, "dog": 1}),
             ("ior", lambda d: d.__ior__(Counter({"CAT": 1})), {"cat": 2, "dog": 1}),
             ("iand", lambda d: d.__iand__(Counter({"CAT": 5})), {"cat": 2}),
         )
+        if hasattr(Counter, "__ixor__"):
+            cases = (
+                *cases,
+                ("ixor", lambda d: d.__ixor__(Counter({"CAT": 1, "DOG": 1, "BIRD": 3})), {"cat": 1, "bird": 3}),
+            )
         for name, op, expected in cases:
             with self.subTest(op=name):
                 spell = SpellChecker(language=None)
@@ -1101,3 +1108,48 @@ class TestSpellChecker(unittest.TestCase):
         bytes_dict = bytes_spell.word_frequency.dictionary
         bytes_dict &= Counter({b"cat": 5})
         self.assertEqual(dict(bytes_dict), {"cat": 2})
+
+    def test_versioned_counter_overrides_every_write(self):
+        """Every inherited dict / Counter method that can change the contents is overridden to normalize keys."""
+        reads = {
+            "__class_getitem__",
+            "__contains__",
+            "__eq__",
+            "__ge__",
+            "__getitem__",
+            "__gt__",
+            "__iter__",
+            "__le__",
+            "__len__",
+            "__lt__",
+            "__missing__",
+            "__ne__",
+            "__repr__",
+            "__reversed__",
+            "__sizeof__",
+            "copy",
+            "elements",
+            "fromkeys",
+            "get",
+            "items",
+            "keys",
+            "most_common",
+            "total",
+            "values",
+            # these return a new Counter and leave this one unchanged
+            "__add__",
+            "__and__",
+            "__neg__",
+            "__or__",
+            "__pos__",
+            "__ror__",
+            "__sub__",
+            "__xor__",
+        }
+        inherited = {
+            name
+            for cls in (dict, Counter)
+            for name, attr in vars(cls).items()
+            if callable(attr) and name not in vars(object) and not name.startswith("_keep")
+        }
+        self.assertEqual(sorted(inherited - reads - set(vars(_VersionedCounter))), [])
